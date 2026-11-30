@@ -272,7 +272,8 @@ montarPresets('preUni',UNIDADES,'uni');montarPresets('preMed',MEDICOS,'med');
 const HISTORICO=[
   {v:'1.7.0',data:'--/--/----',hora:'--:--',novidades:[
     'Ao colar o prontuário, a anamnese fica em branco (sem rascunho automático).',
-    'Ao colar o prontuário, os campos 18 (preenchido por) e 19 (raça/cor) ficam em "em branco".']},
+    'Ao colar o prontuário, os campos 18 (preenchido por) e 19 (raça/cor) ficam em "em branco".',
+    'Documentos exigidos com link "⬇ baixar modelo" para o TER, relatórios médicos e LME oficiais da SESA-PR.']},
   {v:'1.6.0',data:'30/11/2026',hora:'14:50',novidades:[
     'CIDs, diagnóstico e protocolo vindos da consulta oficial da SESA-PR para: dapagliflozina, atorvastatina, clopidogrel, ciprofibrato, fenofibrato, mesalazina, codeína, oxibutinina, formoterol+budesonida (Alenia) e gabapentina (além de abatacepte, acitretina, adalimumabe e ácido nicotínico/ursodesoxicólico).',
     'Medicamentos de programas estaduais (oxibutinina, codeína do Paraná Sem Dor) agora aparecem na busca de medicamentos.',
@@ -346,10 +347,12 @@ function atualizarDocs(){
   const {docs}=cidsDosMeds();const S=window.SESA;
   if(!docs.length){box.textContent='Escolha um medicamento para ver os documentos e exames exigidos.';return;}
   const add=(titulo,lista)=>{if(!lista.length)return;const h=document.createElement('h4');h.textContent=titulo;h.style.margin='10px 0 4px';const ul=document.createElement('ul');ul.style.margin='0';ul.style.paddingLeft='20px';
-    lista.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.append(li);});box.append(h,ul);};
-  if(S&&S.gerais)add('Documentos gerais',S.gerais);
+    lista.forEach(it=>{const li=document.createElement('li');const o=typeof it==='string'?{t:it}:it;li.append(document.createTextNode(o.t));
+      if(o.link&&/^https:\/\/www\.documentador\.pr\.gov\.br\//.test(o.link)){const a=document.createElement('a');a.href=o.link;a.target='_blank';a.rel='noopener';a.textContent=' ⬇ baixar modelo';a.style.whiteSpace='nowrap';li.append(a);}
+      ul.append(li);});box.append(h,ul);};
+  if(S&&S.gerais)add('Documentos gerais',S.gerais.map(g=>({t:g,link:(S.linksGerais||{})[g]})));
   const vistos=new Set();
-  docs.forEach(d=>{const l=d.docs.filter(x=>x[tipo]).map(x=>x.d+(x.val?` (validade ${x.val} meses)`:'')).filter(t=>!vistos.has(t));l.forEach(t=>vistos.add(t));add(d.med,l.length?l:['Nada específico além dos documentos gerais.']);});
+  docs.forEach(d=>{const l=d.docs.filter(x=>x[tipo]).map(x=>({t:x.d+(x.val?` (validade ${x.val} meses)`:''),link:x.link})).filter(o=>!vistos.has(o.t));l.forEach(o=>vistos.add(o.t));add(d.med,l.length?l:['Nada específico além dos documentos gerais.']);});
   const f=document.createElement('p');f.className='hint';f.textContent='Fonte: consulta de medicamentos da SESA-PR'+(S&&S.data?' em '+S.data:'')+'. Confira no site em caso de dúvida.';box.append(f);
 }
 function atualizarCids(){
