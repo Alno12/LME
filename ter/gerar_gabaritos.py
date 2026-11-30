@@ -1,0 +1,103 @@
+"""Gera ter/ters.js: posição dos campos de cada TER em branco (ter/*.pdf).
+
+Os campos são localizados pelos rótulos do próprio PDF ("Eu,", "Local", "Nome do paciente", "CRM"...),
+então um TER novo com a mesma estrutura entra só acrescentando uma linha em TERS abaixo.
+Uso: python3 ter/gerar_gabaritos.py
+"""
+import json, re, pdfplumber
+
+# arquivo -> palavras do nome do protocolo (como vem da SESA-PR) que usam este TER
+TERS = {
+    'dislipidemia': {'titulo': 'TER Dislipidemia', 'protocolos': ['dislipidemia']},
+    'dm2':          {'titulo': 'TER Diabete Melito tipo 2 (dapagliflozina)', 'protocolos': ['diabete melito tipo 2']},
+    'ic':           {'titulo': 'TER Insuficiência cardíaca (FEr)', 'protocolos': ['insuficiencia cardiaca']},
+    'drc':          {'titulo': 'TER Doença renal crônica', 'protocolos': ['doenca renal cronica']},
+    'clopidogrel':  {'titulo': 'TER Clopidogrel', 'protocolos': ['antiplaquetaria']},
+}
+
+
+def linhas(pg):
+    return pg.extract_text_lines(return_chars=False)
+
+
+def palavras(pg):
+    return pg.extract_words(keep_blank_chars=False, use_text_flow=True)
+
+
+def campo(page, x, base, maxw, size=9):
+    return {'p': page, 'x': round(x, 1), 'y': round(base, 1), 'w': round(maxw, 1), 's': size}
+
+
+def gabarito(nome):
+    out = {'arquivo': nome + '.pdf', 'campos': {}}
+    with pdfplumber.open('ter/%s.pdf' % nome) as pdf:
+        for pi, pg in enumerate(pdf.pages):
+            H, W = pg.height, pg.width
+            ws = palavras(pg)
+            direita = max(w['x1'] for w in ws)  # margem direita do texto
+            def base(w):
+                return H - w['bottom'] + 1.5    # linha de base em coordenadas PDF
+            def add(k, c):
+                out['campos'].setdefault(k, c)
+            for i, w in enumerate(ws):
+                t = w['text']
+                nxt = ws[i + 1] if i + 1 < len(ws) else None
+                mesma = lambda o: o and abs(o['top'] - w['top']) < 4
+                # "Eu,____" (paciente) — o traço pode vir grudado em "Eu,"
+                if t.startswith('Eu,'):
+                    if '_' in t:
+                        x0 = w['x0'] + (w['x1'] - w['x0']) * 3 / len(t) + 2; x1 = w['x1']
+                    else:
+                        x0 = nxt['x0'] + 2; x1 = nxt['x1']
+                    add('paciente_eu', campo(pi, x0, base(w) + 2, x1 - x0 - 4, 10))
+                # linha do médico: "____ (nome do médico" ou "médico ____ (nome"
+                linha_txt = ' '.join(o['text'] for o in ws if abs(o['top'] - w['top']) < 4)
+                if re.match(r'^_{10,}', t) and not out['campos'].get('medico_linha') and 'paciente' not in linha_txt and not linha_txt.startswith('Eu,'):
+                    resto = [o for o in ws if abs(o['top'] - w['top']) < 4 and o['x0'] > w['x0']]
+                    m = re.match(r'^_+', t)
+                    if '(nome' in t:  # traço grudado em "(nome do médico"
+                        x1 = w['x0'] + (w['x1'] - w['x0']) * m.end() / len(t)
+                        add('medico_linha', campo(pi, w['x0'] + 2, base(w) + 2, x1 - w['x0'] - 4, 10))
+                    elif any(o['text'].startswith('(nome') for o in resto):
+                        add('medico_linha', campo(pi, w['x0'] + 2, base(w) + 2, w['x1'] - w['x0'] - 4, 10))
+            # quadro final: rótulos
+            for l in linhas(pg):
+                t, lb = l['text'], H - l['bottom'] + 1.5
+                lw = [o for o in ws if abs(o['top'] - l['top']) < 4]
+                def fim(rot):
+                    o = next((o for o in lw if o['text'].rstrip(':') == rot), None)
+                    return o['x1'] + 4 if o else None
+                def ini(rot):
+                    o = next((o for o in lw if o['text'].rstrip(':') == rot), None)
+                    return o['x0'] if o else None
+                if re.match(r'^Local', t):
+                    xl = fim('Local'); xd = ini('Data')
+                    add('local', campo(pi, xl, lb, (xd or direita) - xl - 8))
+                    if xd: add('data', campo(pi, fim('Data'), lb, 90))
+                elif re.match(r'^Data:?$', t.strip()) and 'data' not in out['campos']:
+                    add('data', campo(pi, l['x1'] + 4, lb, 120))
+                elif t.startswith('Nome do paciente'):
+                    add('nome', campo(pi, l['x1'] + 4, lb, direita - l['x1'] - 8))
+                elif t.startswith('Cartão Nacional'):
+                    add('cns', campo(pi, l['x1'] + 4, lb, direita - l['x1'] - 8))
+                elif t.startswith('Nome do responsável'):
+                    add('responsavel', campo(pi, l['x1'] + 4, lb, direita - l['x1'] - 8))
+                elif t.startswith('Médico responsável'):
+                    xm = fim('responsável'); xc = ini('CRM'); xu = ini('UF')
+                    add('medico', campo(pi, xm, lb, (xc or direita) - xm - 6))
+                    if xc: add('crm', campo(pi, fim('CRM'), lb, (xu or direita) - fim('CRM') - 6))
+                    if xu: add('uf', campo(pi, fim('UF'), lb, 30))
+                elif re.match(r'^Data:?\s*_{5,}', t.strip()):
+                    o = lw[0]; xx = o['x0'] + (o['x1'] - o['x0']) * 5 / len(o['text']) + 2 if '_' in o['text'] else o['x1'] + 2
+                    add('data_medico', campo(pi, xx, lb + 2, 90))
+    return out
+
+
+res = {}
+for k, v in TERS.items():
+    g = gabarito(k); g.update(v); res[k] = g
+    faltam = [c for c in ['paciente_eu', 'medico_linha', 'local', 'data', 'nome', 'cns', 'responsavel', 'medico', 'crm', 'uf', 'data_medico'] if c not in g['campos']]
+    print(k, len(g['campos']), 'campos', ('FALTAM: ' + ', '.join(faltam)) if faltam else 'ok')
+open('ter/ters.js', 'w', encoding='utf-8').write(
+    '// Gerado por ter/gerar_gabaritos.py — posição dos campos de cada TER (coordenadas PDF, origem embaixo à esquerda).\n'
+    'window.TERS=' + json.dumps(res, ensure_ascii=False) + ';\n')

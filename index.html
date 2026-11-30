@@ -8,6 +8,7 @@
 <script src="meds.js"></script>
 <script src="cids.js"></script>
 <script src="sesa.js"></script>
+<script src="ter/ters.js"></script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1c2430;--mut:#5b6676;--line:#d5dae1;--acc:#0b6bcb;--err:#c0392b}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151a;--card:#1a2028;--fg:#e6ebf1;--mut:#9aa6b5;--line:#2c3540;--acc:#4ea1f3;--err:#ff7b6b}}
@@ -63,6 +64,11 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
   <div><label>15 · CNS do médico *</label><input name="cnsmed" maxlength="18" inputmode="numeric" data-keep></div>
   <div><label>16 · Data *</label><input name="data" type="date"></div>
  </div>
+ <div class="row">
+  <div><label>CRM (para o TER)</label><input name="crm" inputmode="numeric" data-keep></div>
+  <div><label>UF do CRM</label><input name="ufcrm" maxlength="2" style="text-transform:uppercase" data-keep></div>
+  <div class="w2"><label>Cidade - UF (local no TER)</label><input name="cidade" placeholder="Guaíra - PR" data-keep></div>
+ </div>
 </fieldset>
 
 <fieldset><legend>Colar dados do cadastro</legend>
@@ -79,6 +85,9 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
  <div class="row">
   <div class="w2"><label>4 · Nome da mãe *</label><input name="mae"></div>
   <div><label>6 · Altura (cm) *</label><input name="altura" maxlength="3" inputmode="numeric"></div>
+ </div>
+ <div class="row">
+  <div><label>CNS do paciente (para o TER)</label><input name="cnspac" maxlength="15" inputmode="numeric"></div>
  </div>
 </fieldset>
 
@@ -106,6 +115,11 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
 <fieldset><legend>Documentos e exames exigidos (SESA-PR)</legend>
  <div class="opts"><label><input type="radio" name="tiposol" value="nova" checked>Solicitação inicial</label><label><input type="radio" name="tiposol" value="adequacao">Adequação</label><label><input type="radio" name="tiposol" value="renovacao">Renovação</label></div>
  <div id="docsLista" style="font-size:.92rem"></div>
+</fieldset>
+
+<fieldset><legend>Termo de Esclarecimento e Responsabilidade (TER)</legend>
+ <p class="hint">Os TERs marcados saem no mesmo PDF, logo depois do LME, com paciente, CNS, médico, CRM, local e data preenchidos.</p>
+ <div id="terLista" class="opts" style="flex-direction:column;gap:4px"></div>
 </fieldset>
 
 <fieldset><legend>13 · Atestado de capacidade *</legend>
@@ -188,10 +202,10 @@ document.getElementById('limparTudo').onclick=()=>{
   try{localStorage.removeItem(KEY);}catch(e){}
   $('data').valueAsDate=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);
   document.getElementById('msg').textContent='';const pv=document.getElementById('pv');pv.style.display='none';pv.removeAttribute('src');
-  updCnt();atualizarCids();atualizarDocs();
+  updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();
 };
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
-  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();};
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();};
 
 function parseCadastro(t){
   const L=t.split(/\r?\n/).map(s=>s.trim());const get=re=>{for(let i=0;i<L.length;i++){const m=L[i].match(re);if(m){const rest=L[i].slice(m[0].length).trim();if(rest)return rest;for(let j=i+1;j<L.length;j++)if(L[j])return /:$/.test(L[j])?'':L[j];}}return '';};
@@ -216,6 +230,7 @@ function parseCadastro(t){
     let seg=t.slice(mAt.index+mAt[0].length);
     const fim=seg.search(/OBSERVA[CÇ][AÃ]O|\bA[tg]\s+\d{2}\/\d{2}\/\d{4}/i);if(fim>0)seg=seg.slice(0,fim);
     const pre=seg.split(/Insc\s*:/i);const cab=pre[0];
+    const crm=(pre[1]||'').match(/^\s*CRM-?([A-Z]{2})\s*(\d+)/i);if(crm){d.crmUf=crm[1].toUpperCase();d.crm=crm[2];}
     // unidade e profissional: colunas por tabulação/linha, senão pelas listas conhecidas
     const cel=cab.replace(/^\s*\d{2}:\d{2}(:\d{2})?/,'').split(/\t|\n/).map(s=>s.trim()).filter(Boolean);
     // primeiro tenta as unidades/médicos cadastrados (resiste a quebras de linha no nome)
@@ -246,6 +261,8 @@ document.getElementById('btnCola').onclick=()=>{
   const num=s=>parseFloat(String(s||'').replace(',','.'));
   if(num(d.peso)>0){$('peso').value=String(Math.round(num(d.peso)*10)/10).replace('.',',');ok.push('peso');}
   if(num(d.alt)>0){const a=num(d.alt);$('altura').value=String(Math.round(a<3?a*100:a));ok.push('altura');}
+  if(d.cns.length===15){$('cnspac').value=d.cns;ok.push('CNS do paciente');}
+  if(d.crm&&!$('crm').value){$('crm').value=d.crm;$('ufcrm').value=d.crmUf;$('crm').dispatchEvent(new Event('input',{bubbles:true}));}
   if(d.medico){const p=acharPreset(MEDICOS,d.medico);if(p)aplicar('med',p);else $('medico').value=titulo(d.medico);ok.push(p?'médico + CNS':'médico');}
   if(d.unidade){const p=acharPreset(UNIDADES,d.unidade);if(p)aplicar('uni',p);else $('estab').value=d.unidade;ok.push(p?'estabelecimento + CNES':'estabelecimento');}
   if(d.data){const [D,M,Y]=d.data.split('/');$('data').value=`${Y}-${M}-${D}`;ok.push('data');}
@@ -253,14 +270,14 @@ document.getElementById('btnCola').onclick=()=>{
   // anamnese fica em branco: escrita pelo médico
   document.getElementById('colaMsg').textContent=ok.length?'Preenchido: '+ok.join(', ')+'. Confira e complete: '+[!$('cnes').value&&'CNES',!$('cnsmed').value&&'CNS do médico','medicamentos','CID','anamnese'].filter(Boolean).join(', ')+'.':'Não reconheci o formato colado.';
 };
-const UNIDADES=[{nome:'USF Jardim Zeballos',cod:'7826117'},{nome:'USF Vila Alta',cod:'2783576'}];
-const MEDICOS=[{nome:'ALNO POIARES VIEIRA',cod:'704107127001673'},{nome:'PATRICIA RODRIGUES MELO',cod:'700505194792654'}];
+const UNIDADES=[{nome:'USF Jardim Zeballos',cod:'7826117',cidade:'Guaíra - PR'},{nome:'USF Vila Alta',cod:'2783576',cidade:'Guaíra - PR'}];
+const MEDICOS=[{nome:'ALNO POIARES VIEIRA',cod:'704107127001673',crm:'49410',uf:'PR'},{nome:'PATRICIA RODRIGUES MELO',cod:'700505194792654',crm:'',uf:'PR'}];
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
 function acharPreset(list,txt){const t=norm(txt);return list.find(p=>t.includes(norm(p.nome))||norm(p.nome).includes(t));}
 function aplicar(tipo,p){
-  if(tipo==='uni'){$('cnes').value=p.cod;$('estab').value=p.nome;}else{$('medico').value=p.nome;$('cnsmed').value=p.cod;}
+  if(tipo==='uni'){$('cnes').value=p.cod;$('estab').value=p.nome;if(p.cidade)$('cidade').value=p.cidade;}else{$('medico').value=p.nome;$('cnsmed').value=p.cod;if(p.crm){$('crm').value=p.crm;$('ufcrm').value=p.uf||'';}}
   const r=document.querySelector(`#${tipo==='uni'?'preUni':'preMed'} input[value="${p.cod}"]`);if(r)r.checked=true;
-  ['cnes','estab','medico','cnsmed'].forEach(n=>$(n).dispatchEvent(new Event('input',{bubbles:true})));
+  ['cnes','estab','medico','cnsmed','crm','ufcrm','cidade'].forEach(n=>$(n).dispatchEvent(new Event('input',{bubbles:true})));
 }
 function montarPresets(id,list,tipo){const box=document.getElementById(id);
   list.forEach(p=>{const l=document.createElement('label');const i=document.createElement('input');i.type='radio';i.name='pre_'+tipo;i.value=p.cod;
@@ -273,7 +290,9 @@ const HISTORICO=[
   {v:'1.7.0',data:'--/--/----',hora:'--:--',novidades:[
     'Ao colar o prontuário, a anamnese fica em branco (sem rascunho automático).',
     'Ao colar o prontuário, os campos 18 (preenchido por) e 19 (raça/cor) ficam em "em branco".',
-    'Documentos exigidos com link "⬇ baixar modelo" para o TER, relatórios médicos e LME oficiais da SESA-PR.']},
+    'Documentos exigidos com link "⬇ baixar modelo" para o TER, relatórios médicos e LME oficiais da SESA-PR.',
+    'TER preenchido automaticamente e impresso junto com o LME (dislipidemia, DM2/dapagliflozina, insuficiência cardíaca, doença renal crônica e clopidogrel).',
+    'Novos campos: CRM, UF do CRM e cidade do médico (salvos no navegador) e CNS do paciente (vem do prontuário colado).']},
   {v:'1.6.0',data:'30/11/2026',hora:'14:50',novidades:[
     'CIDs, diagnóstico e protocolo vindos da consulta oficial da SESA-PR para: dapagliflozina, atorvastatina, clopidogrel, ciprofibrato, fenofibrato, mesalazina, codeína, oxibutinina, formoterol+budesonida (Alenia) e gabapentina (além de abatacepte, acitretina, adalimumabe e ácido nicotínico/ursodesoxicólico).',
     'Medicamentos de programas estaduais (oxibutinina, codeína do Paraná Sem Dor) agora aparecem na busca de medicamentos.',
@@ -372,7 +391,31 @@ function atualizarCids(){
 for(let i=1;i<=6;i++)$('med'+i).addEventListener('input',()=>{atualizarCids();atualizarDocs();});
 F.querySelectorAll('[name=tiposol]').forEach(r=>r.addEventListener('change',atualizarDocs));
 $('cid').addEventListener('input',()=>{const {cids}=cidsDosMeds();const c=$('cid').value.trim().toUpperCase();if(cids.has(c))$('diag').value=cids.get(c);atualizarCids();atualizarDocs();});
-atualizarCids();atualizarDocs();
+// ---- TER: quais termos se aplicam aos medicamentos/CID escolhidos ----
+const semAc=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+function terDoProtocolo(pc){const n=semAc(pc);return Object.keys(window.TERS||{}).find(k=>TERS[k].protocolos.some(x=>n.includes(x)));}
+function tersAplicaveis(){
+  const out=[],cidAt=$('cid').value.trim().toUpperCase();
+  for(let i=1;i<=6;i++){const nome=$('med'+i).value.trim();if(!nome)continue;
+    let prots=[];const hs=sesaDoMed(nome);
+    if(hs){let h2=hs.filter(h=>h.cids.some(([c])=>c===cidAt));if(!h2.length)h2=hs;prots=h2.map(h=>h.pcdt);}
+    else{const m=semAc(nome);const g=(window.PCDT||[]).find(p=>p.meds.some(k=>m.startsWith(k)));if(g)prots=[g.protocolo];}
+    prots.forEach(pc=>{const k=terDoProtocolo(pc);if(k&&!out.includes(k))out.push(k);});}
+  return out;
+}
+const terDesmarcado=new Set();
+function atualizarTers(){
+  const box=document.getElementById('terLista');if(!box)return;box.textContent='';
+  const ks=tersAplicaveis();
+  if(!ks.length){box.textContent='Nenhum TER disponível para os medicamentos escolhidos (disponíveis: dislipidemia, DM2/dapagliflozina, insuficiência cardíaca, doença renal crônica e clopidogrel).';return;}
+  ks.forEach(k=>{const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.value=k;c.checked=!terDesmarcado.has(k);
+    c.onchange=()=>{if(c.checked)terDesmarcado.delete(k);else terDesmarcado.add(k);};l.append(c,document.createTextNode(' '+TERS[k].titulo));box.append(l);});
+}
+function tersMarcados(){return [...document.querySelectorAll('#terLista input:checked')].map(c=>c.value);}
+for(let i=1;i<=6;i++)$('med'+i).addEventListener('input',atualizarTers);
+$('cid').addEventListener('input',atualizarTers);
+document.getElementById('cidOpts').addEventListener('change',atualizarTers);
+atualizarCids();atualizarDocs();atualizarTers();
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 
 function validar(){
@@ -452,6 +495,18 @@ async function gerar(){
   if(val('doctipo')!=='')mark('doctipo',val('doctipo'));
   txt(val('docnum'),180,64,190);
   txt(val('email'),42,41,330);
+  // ---- TERs marcados, depois do LME ----
+  const dataBR=d?(()=>{const [Y,M,D]=d.split('-');return `${D}/${M}/${Y}`;})():'';
+  const incapaz=val('incapaz')==='1';
+  const vTer={paciente_eu:val('nome'),medico_linha:val('medico'),local:val('cidade'),data:dataBR,nome:val('nome'),cns:val('cnspac'),
+    responsavel:incapaz?val('resp'):'',medico:val('medico'),crm:val('crm'),uf:val('ufcrm').toUpperCase(),data_medico:dataBR};
+  for(const k of tersMarcados()){
+    const g=TERS[k];const r=await fetch('ter/'+g.arquivo);if(!r.ok)throw new Error('Não foi possível carregar '+g.titulo);
+    const src=await PDFDocument.load(await r.arrayBuffer());
+    const pgs=await doc.copyPages(src,src.getPageIndices());pgs.forEach(pg=>doc.addPage(pg));
+    Object.entries(g.campos).forEach(([f,c])=>{const t=safe(font,String(vTer[f]||''));if(!t)return;
+      pgs[c.p].drawText(t,{x:c.x,y:c.y,size:fit(font,t,c.s,c.w),font,color:ink});});
+  }
   return await doc.save();
 }
 
