@@ -16,6 +16,7 @@ Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.ht
 
 | Versão | Data e hora | Mudanças |
 |---|---|---|
+| 1.7.0 | 30/11/2026 18:56 | TER preenchido e impresso junto com o LME (dislipidemia, DM2, insuficiência cardíaca, DRC, clopidogrel, asma — `ter/`); campos CRM, UF, cidade e CNS do paciente; links para baixar TER/relatórios/LME oficiais; dados SESA-PR de donepezila, memantina, rivastigmina e galantamina; aviso formoterol+budesonida na DPOC; ao colar, anamnese e campos 18/19 em branco |
 | 1.6.0 | 30/11/2026 14:50 | CIDs, diagnóstico e documentos exigidos (inicial/adequação/renovação) da SESA-PR para os medicamentos principais (`sesa.js`); medicamentos estaduais na busca; documentos filtrados pelo CID; diagnóstico por extenso; campo 13 sem pré-marcação; botão Limpar tudo; leitura de consulta agendada (Ag); quebras de linha da anamnese no PDF; hora na versão |
 | 1.5.0 | 30/11/2026 14:09 | CID e diagnóstico mostram só os CIDs do protocolo dos medicamentos escolhidos (`cids.js`); telefone não é mais preenchido pelo cadastro; número e data da versão na página e aviso de novidades |
 | 1.4.0 | 30/11/2026 14:04 | Peso, altura, médico e unidade lidos em qualquer formato de colagem; rascunho de anamnese com DM/HAS de "Outros", alergia medicamentosa e tipo de glicemia; configuração da Netlify |
