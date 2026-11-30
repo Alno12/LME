@@ -1,0 +1,22 @@
+// Service worker: permite instalar o app (Chrome) e abrir sem internet.
+// Estratégia "rede primeiro": sempre busca a versão mais nova; se estiver offline, usa a cópia guardada.
+const CACHE = 'lme-cache-v2';
+const ESSENCIAIS = ['./', 'index.html', 'meds.js', 'cids.js', 'sesa.js', 'ter/ters.js', 'lme-2026.pdf', 'manifest.webmanifest',
+  'icons/icon-192.png', 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js',
+  'ter/dislipidemia.pdf', 'ter/dm2.pdf', 'ter/ic.pdf', 'ter/drc.pdf', 'ter/clopidogrel.pdf', 'ter/asma.pdf'];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(ESSENCIAIS.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const r = e.request;
+  if (r.method !== 'GET') return;
+  const u = new URL(r.url);
+  if (u.origin !== location.origin && u.hostname !== 'cdnjs.cloudflare.com') return; // não intercepta SESA e outros sites
+  e.respondWith(fetch(r).then(resp => {
+    if (resp && (resp.ok || resp.type === 'opaque')) { const cp = resp.clone(); caches.open(CACHE).then(c => c.put(r, cp)); }
+    return resp;
+  }).catch(() => caches.match(r).then(m => m || (r.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
+});

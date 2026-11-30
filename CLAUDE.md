@@ -24,3 +24,9 @@
 - Telefone do paciente não é preenchido automaticamente.
 - Campo 13 (capaz/incapaz) nunca vem pré-marcado.
 - Dados da SESA-PR (`sesa.js`): consultar o serviço com pausa longa entre buscas (≥ 60 s); ele bloqueia excesso de pedidos.
+
+## Versões arquivadas e app instalável
+- Versões que o usuário quis preservar ficam congeladas em `/vX.Y.Z/` (cópia completa dos arquivos, sem aviso de novidades,
+  com faixa "Versão arquivada") e num ramo `versao-X.Y.Z`. Nunca alterar essas cópias.
+- O app é instalável (PWA): `manifest.webmanifest`, `sw.js`, `icons/`. Ao criar arquivo novo que a página carrega
+  (ex.: TER novo em `ter/`), incluí-lo em `ESSENCIAIS` no `sw.js` e trocar o nome do `CACHE` (lme-cache-vN).

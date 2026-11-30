@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Preenchedor de LME</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b6bcb">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="meds.js"></script>
 <script src="cids.js"></script>
@@ -44,6 +48,11 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
 @media (max-width:600px){.w2{grid-column:auto}.medtbl td.q input{font-size:13px}}
 #novidades::backdrop{background:rgba(0,0,0,.45)}
 #novLista h3{font-size:.95rem;margin:10px 0 4px}#novLista ul{margin:0;padding-left:20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--card);color:var(--fg);font-size:.85rem;cursor:pointer;user-select:none}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chip .x{margin-left:2px;opacity:.7;font-weight:700}
+.chip.lab{border-style:dashed}
 </style>
 </head>
 <body>
@@ -107,6 +116,9 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
  <div id="cidOpts" class="opts"></div>
  <label>11 · Anamnese *</label><textarea name="anamnese"></textarea>
  <div class="cnt" id="cntAn"></div>
+ <div class="hint" style="margin-top:2px">Frases rápidas — toque para incluir/retirar:</div>
+ <div id="frases" class="chips"></div>
+ <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><input id="novaFrase" placeholder="Nova frase (ex.: sem controle com sinvastatina 40 mg)" style="flex:1;min-width:200px"><button type="button" id="addFrase">+ Adicionar</button></div>
  <label>12 · Tratamento prévio / atual? *</label>
  <div class="opts"><label><input type="radio" name="trat" value="0">Não</label><label><input type="radio" name="trat" value="1">Sim</label></div>
  <input name="tratdesc" placeholder="Relatar tratamentos (se Sim)">
@@ -115,6 +127,10 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
 <fieldset><legend>Documentos e exames exigidos (SESA-PR)</legend>
  <div class="opts"><label><input type="radio" name="tiposol" value="nova" checked>Solicitação inicial</label><label><input type="radio" name="tiposol" value="adequacao">Adequação</label><label><input type="radio" name="tiposol" value="renovacao">Renovação</label></div>
  <div id="docsLista" style="font-size:.92rem"></div>
+ <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">
+  <button type="button" id="btnChecklist">🖨 Imprimir checklist</button>
+  <label style="display:flex;gap:6px;align-items:center;color:var(--fg);margin:0"><input type="checkbox" id="chkNoPdf" style="width:auto"> Incluir checklist no PDF do LME</label>
+ </div>
 </fieldset>
 
 <fieldset><legend>Termo de Esclarecimento e Responsabilidade (TER)</legend>
@@ -157,6 +173,7 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
  <button type="button" id="prev">Pré-visualizar</button>
  <button type="button" id="novo">Novo paciente</button>
  <button type="button" id="limparTudo">Limpar tudo</button>
+ <label style="display:flex;gap:6px;align-items:center;color:var(--fg);margin:0 4px" title="Os campos saem editáveis no PDF (Chrome, Acrobat)"><input type="checkbox" id="editavel" style="width:auto" checked> PDF editável</label>
  <div id="msg"></div>
 </div>
 </form>
@@ -202,10 +219,10 @@ document.getElementById('limparTudo').onclick=()=>{
   try{localStorage.removeItem(KEY);}catch(e){}
   $('data').valueAsDate=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);
   document.getElementById('msg').textContent='';const pv=document.getElementById('pv');pv.style.display='none';pv.removeAttribute('src');
-  updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();
+  updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();
 };
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
-  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();};
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();};
 
 function parseCadastro(t){
   const L=t.split(/\r?\n/).map(s=>s.trim());const get=re=>{for(let i=0;i<L.length;i++){const m=L[i].match(re);if(m){const rest=L[i].slice(m[0].length).trim();if(rest)return rest;for(let j=i+1;j<L.length;j++)if(L[j])return /:$/.test(L[j])?'':L[j];}}return '';};
@@ -253,6 +270,7 @@ function setRadio(n,v){const r=F.querySelector(`[name="${n}"][value="${v}"]`);if
 function titulo(s){return s.toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase()).replace(/\s(Da|De|Do|Das|Dos|E)\s/g,m=>m.toLowerCase());}
 document.getElementById('btnCola').onclick=()=>{
   const d=parseCadastro(document.getElementById('cola').value),ok=[];
+  PAC={sexo:/FEM/.test(d.sexo)?'F':(d.sexo?'M':''),idade:d.idade||''};montarFrases();
   if(d.nome){$('nome').value=d.nome;ok.push('nome');}
   if(d.mae&&!/n[aã]o informad/i.test(d.mae)){$('mae').value=d.mae;ok.push('mãe');}
   if(d.cpf.length===11){setRadio('doctipo','0');$('docnum').value=d.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');ok.push('CPF');}
@@ -287,6 +305,13 @@ montarPresets('preUni',UNIDADES,'uni');montarPresets('preMed',MEDICOS,'med');
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
+  {v:'1.8.0',data:'--/--/----',hora:'--:--',novidades:[
+    'Instalável pelo Chrome: ícone ⊕ na barra de endereço (ou menu ⋮ → "Instalar app"); abre em janela própria e funciona sem internet.',
+    'Checklist de documentos (Solicitação inicial, Adequação ou Renovação) para imprimir separado ou junto com o LME.',
+    'Nome do arquivo padronizado: "LME - Medicamento - Paciente - Data".',
+    'PDF editável: os campos saem como campos de formulário, dá para corrigir no próprio PDF (Chrome, Acrobat) antes de imprimir.',
+    'Frases rápidas na anamnese (diabético, hipertenso, alto risco cardiovascular, exames...), com concordância pelo sexo do paciente; dá para criar as suas.',
+    'A versão 1.7.0 fica guardada em /v1.7.0/ para uso se precisar.']},
   {v:'1.7.0',data:'30/11/2026',hora:'18:56',novidades:[
     'Ao colar o prontuário, a anamnese fica em branco (sem rascunho automático).',
     'Ao colar o prontuário, os campos 18 (preenchido por) e 19 (raça/cor) ficam em "em branco".',
@@ -426,6 +451,59 @@ for(let i=1;i<=6;i++)$('med'+i).addEventListener('input',atualizarTers);
 $('cid').addEventListener('input',atualizarTers);
 document.getElementById('cidOpts').addEventListener('change',atualizarTers);
 atualizarCids();atualizarDocs();atualizarTers();
+// ---- frases rápidas da anamnese ----
+let PAC={sexo:'',idade:''};
+// m = forma masculina, f = feminina (sem f: igual); lab = vira linha "CT = " para completar o valor
+const FRASES_PADRAO=[
+  {m:'diabético',f:'diabética'},{m:'hipertenso',f:'hipertensa'},{m:'alto risco cardiovascular'},{m:'dislipidêmico',f:'dislipidêmica'},
+  {m:'obeso',f:'obesa'},{m:'tabagista'},{m:'ex-tabagista'},{m:'doença renal crônica'},{m:'IAM prévio'},{m:'AVC prévio'},
+  {m:'doença arterial coronariana'},{m:'sem controle com sinvastatina 40 mg'},{m:'intolerância a sinvastatina'},{m:'em uso regular das medicações'},
+  {m:'CT = ',lab:1},{m:'HDL = ',lab:1},{m:'LDL = ',lab:1},{m:'TRIG = ',lab:1},{m:'HbA1c = ',lab:1},{m:'Glicemia jejum = ',lab:1},{m:'Creatinina = ',lab:1},{m:'TFG = ',lab:1}];
+const FKEY='lme-frases';
+function frasesUsuario(){try{return JSON.parse(localStorage.getItem(FKEY)||'[]');}catch(e){return [];}}
+function salvarFrasesUsuario(l){try{localStorage.setItem(FKEY,JSON.stringify(l));}catch(e){}}
+function textoFrase(fr){return PAC.sexo==='F'&&fr.f?fr.f:fr.m;}
+function primeiraLinha(){const t=$('anamnese').value;const i=t.indexOf('\n');return i<0?t:t.slice(0,i);}
+function temFrase(fr){const t=$('anamnese').value;if(fr.lab)return t.split('\n').some(l=>l.trim().startsWith(fr.m.trim()));
+  const pl=primeiraLinha().toLowerCase();const alvo=textoFrase(fr).toLowerCase();return pl.split(/,\s*/).map(x=>x.trim()).includes(alvo);}
+function alternarFrase(fr){
+  const ta=$('anamnese');let t=ta.value;
+  if(fr.lab){
+    if(temFrase(fr)){t=t.split('\n').filter(l=>!l.trim().startsWith(fr.m.trim())).join('\n');ta.value=t;}
+    else{t=t.replace(/\s+$/,'');ta.value=(t?t+'\n':'')+fr.m;ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);}
+  }else{
+    const i=t.indexOf('\n');let pl=i<0?t:t.slice(0,i);const resto=i<0?'':t.slice(i);const alvo=textoFrase(fr);
+    if(temFrase(fr)){pl=pl.split(/,\s*/).filter(x=>x.trim().toLowerCase()!==alvo.toLowerCase()).join(', ');}
+    else{pl=pl.trim()?pl.replace(/[\s,.;]+$/,'')+', '+alvo:alvo.charAt(0).toUpperCase()+alvo.slice(1);}
+    ta.value=pl+resto;
+  }
+  updCnt();marcarFrases();
+}
+function montarFrases(){
+  const box=document.getElementById('frases');if(!box)return;box.textContent='';
+  const lista=[];
+  if(PAC.sexo||PAC.idade){const sx=PAC.sexo==='F'?'feminina':PAC.sexo==='M'?'masculino':'';lista.push({m:('Paciente '+sx+(PAC.idade?', '+PAC.idade+' anos':'')).replace('Paciente ,','Paciente,').replace(/\s+/g,' ').trim(),abre:1});}
+  FRASES_PADRAO.forEach(f=>lista.push(f));
+  frasesUsuario().forEach(t=>lista.push({m:t,user:1}));
+  lista.forEach(fr=>{const b=document.createElement('span');b.className='chip'+(fr.lab?' lab':'');b.tabIndex=0;b.textContent=textoFrase(fr).trim();b._fr=fr;
+    b.onclick=e=>{if(e.target.classList.contains('x'))return;
+      if(fr.abre){const ta=$('anamnese');const t=ta.value;if(t.startsWith('Paciente '))ta.value=t.replace(/^Paciente[^,\n]*(,\s*\d+\s*anos)?/,fr.m);else ta.value=fr.m+(t.trim()?', '+t.replace(/^\s+/,''):'');updCnt();marcarFrases();}
+      else alternarFrase(fr);};
+    b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.click();}};
+    if(fr.user){const x=document.createElement('span');x.className='x';x.textContent='×';x.title='Apagar esta frase da lista';
+      x.onclick=()=>{salvarFrasesUsuario(frasesUsuario().filter(t=>t!==fr.m));montarFrases();};b.append(x);}
+    box.append(b);});
+  marcarFrases();
+}
+function marcarFrases(){document.querySelectorAll('#frases .chip').forEach(b=>{const fr=b._fr;const on=fr.abre?$('anamnese').value.startsWith(fr.m):temFrase(fr);b.classList.toggle('on',on);});}
+$('anamnese').addEventListener('input',marcarFrases);
+document.getElementById('addFrase').onclick=()=>{const i=document.getElementById('novaFrase');const t=i.value.trim();if(!t)return;
+  const l=frasesUsuario();if(!l.includes(t))l.push(t);salvarFrasesUsuario(l);i.value='';montarFrases();};
+document.getElementById('novaFrase').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('addFrase').click();}});
+montarFrases();
+// PDF editável: preferência salva
+try{const v=localStorage.getItem('lme-editavel');if(v!==null)document.getElementById('editavel').checked=v==='1';}catch(e){}
+document.getElementById('editavel').addEventListener('change',e=>{try{localStorage.setItem('lme-editavel',e.target.checked?'1':'0');}catch(_){}});
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 
 function validar(){
@@ -458,16 +536,72 @@ function wrap(font,text,size,w){
     if(font.widthOfTextAtSize(t,size)<=w)line=t;else{if(line)out.push(line);line=word;}}out.push(line);}return out;
 }
 
-async function gerar(){
+// Escreve texto no PDF: desenhado (fixo) ou como campo de formulário (editável no Chrome/Acrobat).
+function escritor(doc,font,ink,editavel){
+  const form=editavel?doc.getForm():null;let n=0;
+  return {
+    texto(pg,t,x,y,w,size,opt={}){t=safe(font,String(t||''));if(!t&&!editavel)return;
+      if(!t)return; // campo vazio não vira campo
+      const s=opt.fixo?size:fit(font,t,size,w);
+      if(!editavel){pg.drawText(t,{x,y,size:s,font:opt.font||font,color:ink});return;}
+      const f=form.createTextField('c'+(++n));f.setText(t);
+      f.addToPage(pg,{x:x-1,y:y-s*0.3,width:w+2,height:s*1.35,borderWidth:0,borderColor:undefined,backgroundColor:undefined,textColor:ink,font:opt.font||font});
+      f.setFontSize(s);
+    },
+    bloco(pg,t,x,yTopo,w,h,s){ // texto de várias linhas (anamnese)
+      const lines=wrap(font,t,s,w);
+      if(!editavel){let y=yTopo-s;lines.forEach(l=>{pg.drawText(l,{x,y,size:s,font,color:ink});y-=s*1.15;});return;}
+      const f=form.createTextField('c'+(++n));f.enableMultiline();f.setText(t);
+      f.addToPage(pg,{x:x-2,y:yTopo-h-2,width:w+6,height:h+3,borderWidth:0,borderColor:undefined,backgroundColor:undefined,textColor:ink,font});f.setFontSize(s);
+    },
+    fim(){if(editavel)form.updateFieldAppearances(font);}
+  };
+}
+
+// Checklist de documentos (lê o quadro "Documentos e exames exigidos" como está na tela)
+function dadosChecklist(){
+  const box=document.getElementById('docsLista');const secoes=[];let aviso='';
+  [...box.children].forEach(el=>{
+    if(el.tagName==='H4')secoes.push({titulo:el.textContent,itens:[]});
+    else if(el.tagName==='UL'&&secoes.length)[...el.children].forEach(li=>secoes[secoes.length-1].itens.push(li.firstChild?li.firstChild.textContent:li.textContent));
+    else if(el.tagName==='P'&&/DPOC/.test(el.textContent))aviso=el.textContent;});
+  const tipo=(F.querySelector('[name=tiposol]:checked')||{}).value||'nova';
+  const nomeTipo={nova:'Solicitação inicial',adequacao:'Adequação de solicitação',renovacao:'Renovação de solicitação'}[tipo];
+  return {secoes,aviso,nomeTipo};
+}
+async function paginaChecklist(doc,font,bold){
+  const {rgb}=PDFLib;const {secoes,aviso,nomeTipo}=dadosChecklist();
+  if(!secoes.length)throw new Error('Escolha o medicamento para montar o checklist.');
+  const W=595.28,H=841.89,M=50;let pg=doc.addPage([W,H]);let y=H-M;
+  const linha=(t,size,f=font,x=M,cor=rgb(0,0,0))=>{for(const l of wrap(f,safe(f,t),size,W-M-x)){if(y<M+30){pg=doc.addPage([W,H]);y=H-M;}pg.drawText(l,{x,y,size,font:f,color:cor});y-=size*1.35;}};
+  linha('DOCUMENTOS NECESSÁRIOS — CEAF / SESA-PR',14,bold);y-=2;
+  linha('Tipo: '+nomeTipo,12,bold,M,rgb(.04,.42,.8));y-=4;
+  const dataBR=(()=>{const d=val('data');if(!d)return '';const [Y,Mo,D]=d.split('-');return `${D}/${Mo}/${Y}`;})();
+  [['Paciente',val('nome')],['CNS',val('cnspac')],['Medicamento(s)',[1,2,3,4,5,6].map(i=>val('med'+i)).filter(Boolean).join('; ')],['CID-10',(val('cid').toUpperCase()+(val('diag')?' — '+val('diag'):''))],['Médico',val('medico')],['Data',dataBR]]
+    .forEach(([k,v])=>{if(v)linha(k+': '+v,10);});
+  y-=6;
+  if(aviso){linha(aviso,10,bold,M,rgb(.6,.35,0));y-=4;}
+  secoes.forEach(sec=>{y-=4;linha(sec.titulo,11,bold);
+    sec.itens.forEach(it=>{const ls=wrap(font,safe(font,it),10,W-2*M-18);
+      if(y-ls.length*13.5<M+30){pg=doc.addPage([W,H]);y=H-M;}
+      if(!/^Nada específico/.test(it))pg.drawRectangle({x:M+2,y:y-1.5,width:9,height:9,borderWidth:.8,borderColor:rgb(0,0,0)});
+      ls.forEach(l=>{pg.drawText(l,{x:M+18,y,size:10,font});y-=13.5;});y-=2;});});
+  y-=8;linha('Fonte: consulta de medicamentos da SESA-PR'+(window.SESA&&SESA.data?' ('+SESA.data+')':'')+'. Conferir exigências atualizadas no site da SESA-PR.',8,font,M,rgb(.35,.35,.35));
+}
+
+async function gerar(opts={}){
   const {PDFDocument,StandardFonts,rgb,PDFName}=PDFLib;
+  const editavel=document.getElementById('editavel').checked;
+  if(opts.soChecklist){const doc=await PDFDocument.create();const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
+    await paginaChecklist(doc,font,bold);return await doc.save();}
   const doc=await PDFDocument.load(await base());
   const pg=doc.getPage(0);
-  // remove campos interativos (botões, menus) — o layout impresso está no conteúdo da página
+  // remove campos interativos do formulário original (botões, menus) — o layout impresso está no conteúdo da página
   pg.node.delete(PDFName.of('Annots')); doc.catalog.delete(PDFName.of('AcroForm'));
   const font=await doc.embedFont(StandardFonts.Helvetica), bold=await doc.embedFont(StandardFonts.HelveticaBold);
-  const ink=rgb(0,0,.35);
-  const txt=(t,x,y,w,size=10,f=font)=>{t=safe(f,String(t||''));if(!t)return;const s=fit(f,t,size,w);pg.drawText(t,{x,y,size:s,font:f,color:ink});};
-  const mark=(grp,v)=>{const p=RADIO[grp][v];if(!p)return;pg.drawText('X',{x:p[0]+.6,y:p[1]+1.2,size:8.5,font:bold,color:ink});};
+  const ink=rgb(0,0,.35);const E=escritor(doc,font,ink,editavel);
+  const txt=(t,x,y,w,size=10,f=font)=>E.texto(pg,t,x,y,w,size,{font:f});
+  const mark=(grp,v)=>{const p=RADIO[grp][v];if(!p)return;E.texto(pg,'X',p[0]+.6,p[1]+1.2,8,8.5,{font:bold,fixo:1});};
 
   txt(val('cnes'),42,649,160,11);
   txt(val('estab'),210,649,343);
@@ -478,15 +612,15 @@ async function gerar(){
   for(let i=1;i<=6;i++){
     const y=ROWY[i-1]+5;
     txt(val('med'+i),60,y,306,9);
-    for(let m=1;m<=6;m++){const q=val(`q${i}_${m}`);if(q){const s=fit(font,q,9,COLW[m-1]-3);const w=font.widthOfTextAtSize(q,s);pg.drawText(safe(font,q),{x:COLS[m-1]+(COLW[m-1]-w)/2,y,size:s,font,color:ink});}}
+    for(let m=1;m<=6;m++){const q=val(`q${i}_${m}`);if(q){const s=fit(font,q,9,COLW[m-1]-3);const w=font.widthOfTextAtSize(q,s);E.texto(pg,q,COLS[m-1]+(COLW[m-1]-w)/2,y,w+1,s,{fixo:1});}}
   }
   txt(val('cid').toUpperCase(),42,424,58,11,bold);
   txt(val('diag'),108,424,450);
   // anamnese com quebra de linha e redução de fonte
   const an=safe(font,val('anamnese')); if(an){
-    const W=520,H=46; let s=9,lines;
-    for(;s>=5;s-=.25){lines=wrap(font,an,s,W);if(lines.length*s*1.15<=H)break;}
-    let y=402-s; lines.forEach(l=>{pg.drawText(l,{x:40,y,size:s,font,color:ink});y-=s*1.15;});
+    const W=520,H=46; let s=9;
+    for(;s>=5;s-=.25){if(wrap(font,an,s,W).length*s*1.15<=H)break;}
+    E.bloco(pg,an,40,402,W,H,s);
   }
   if(val('trat')!=='')mark('trat',val('trat'));
   txt(val('tratdesc'),146,326,410,9);
@@ -513,19 +647,28 @@ async function gerar(){
   for(const k of tersMarcados()){
     const g=TERS[k];const r=await fetch('ter/'+g.arquivo);if(!r.ok)throw new Error('Não foi possível carregar '+g.titulo);
     const src=await PDFDocument.load(await r.arrayBuffer());
-    const pgs=await doc.copyPages(src,src.getPageIndices());pgs.forEach(pg=>doc.addPage(pg));
-    Object.entries(g.campos).forEach(([f,c])=>{const t=safe(font,String(vTer[f]||''));if(!t)return;
-      pgs[c.p].drawText(t,{x:c.x,y:c.y,size:fit(font,t,c.s,c.w),font,color:ink});});
+    const pgs=await doc.copyPages(src,src.getPageIndices());pgs.forEach(p=>doc.addPage(p));
+    Object.entries(g.campos).forEach(([f,c])=>E.texto(pgs[c.p],vTer[f],c.x,c.y,c.w,c.s));
   }
+  if(document.getElementById('chkNoPdf').checked)await paginaChecklist(doc,font,bold);
+  E.fim();
   return await doc.save();
 }
 
+// Nome padronizado: "LME - Medicamento - Paciente - DD-MM-AAAA.pdf"
+function nomeArquivo(prefixo){
+  const limpa=t=>String(t||'').replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim();
+  const med=limpa((val('med1')||'').split('(')[0])||'medicamento';
+  const d=val('data');const dt=d?d.split('-').reverse().join('-'):'';
+  return [prefixo,med,limpa(val('nome'))||'paciente',dt].filter(Boolean).join(' - ')+'.pdf';
+}
+
 const msg=document.getElementById('msg');
-async function run(download){
-  const falta=validar(); msg.textContent=falta.length?'Atenção — campos obrigatórios vazios: '+falta.join(', '):'';
+async function run(download,opts={}){
+  const falta=opts.soChecklist?[]:validar(); msg.textContent=falta.length?'Atenção — campos obrigatórios vazios: '+falta.join(', '):'';
   try{
-    const bytes=await gerar(); const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-    if(download){const fn='LME - '+(val('nome')||'paciente').replace(/[\\/:*?"<>|]/g,'')+'.pdf';
+    const bytes=await gerar(opts); const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+    if(download){const fn=nomeArquivo(opts.soChecklist?'Checklist '+dadosChecklist().nomeTipo:'LME');
       const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
       if(dl){try{await dl.save({filename:fn,data:new Blob([bytes],{type:'application/pdf'})});}catch(e){if(e&&e.code!=='declined')msg.textContent='Não foi possível salvar: '+(e.message||e.code);}}
       else{const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();}}
@@ -533,6 +676,9 @@ async function run(download){
   }catch(e){msg.textContent='Erro: '+e.message;}
 }
 document.getElementById('gen').onclick=()=>run(true);
+document.getElementById('btnChecklist').onclick=()=>run(false,{soChecklist:1});
+// app instalável (Chrome): registra o service worker quando servido pelo site
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 document.getElementById('prev').onclick=()=>run(false);
 </script>
 </body>
