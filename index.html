@@ -157,6 +157,10 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
 <script>
 const F=document.getElementById('f'), $=n=>F.elements[n];
 // lista de medicamentos
+(()=>{const S=window.SESA;if(!S||!S.meds)return;const tem=new Set((window.MEDS||[]).map(m=>nucleo(m)));
+  const t=s=>s.toLowerCase().replace(/(^|[\s+])([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase());
+  S.meds.forEach(e=>{const n=String(e.nome).replace(/^PRSDOR\s+/i,'').trim();if(tem.has(nucleo(n)))return;tem.add(nucleo(n));window.MEDS.push(t(n)+' ('+String(e.apres).toLowerCase()+')');});
+  window.MEDS.sort((a,b)=>a.localeCompare(b,'pt'));})();
 document.getElementById('meds').innerHTML=(window.MEDS||[]).map(m=>`<option value="${m.replace(/"/g,'&quot;')}">`).join('');
 const rows=document.getElementById('medrows');
 for(let i=1;i<=6;i++){
@@ -276,8 +280,11 @@ montarPresets('preUni',UNIDADES,'uni');montarPresets('preMed',MEDICOS,'med');
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
-  {v:'1.6.0',data:'30/11/2026',hora:'--:--',novidades:[
-    'CIDs, diagnósticos e protocolo vindos da consulta oficial da SESA-PR (onde disponível).',
+  {v:'1.6.0',data:'30/11/2026',hora:'14:50',novidades:[
+    'CIDs, diagnóstico e protocolo vindos da consulta oficial da SESA-PR para: dapagliflozina, atorvastatina, clopidogrel, ciprofibrato, fenofibrato, mesalazina, codeína, oxibutinina, formoterol+budesonida (Alenia) e gabapentina (além de abatacepte, acitretina, adalimumabe e ácido nicotínico/ursodesoxicólico).',
+    'Medicamentos de programas estaduais (oxibutinina, codeína do Paraná Sem Dor) agora aparecem na busca de medicamentos.',
+    'Medicamento em mais de um protocolo (ex.: dapagliflozina para DM2, insuficiência cardíaca e DRC): mostra os CIDs de todos e, ao escolher o CID, os documentos só do protocolo certo.',
+    'Diagnóstico (campo 10) por extenso, sem as abreviações do DATASUS.',
     'Novo quadro "Documentos e exames exigidos", separado em Solicitação inicial, Adequação e Renovação.',
     'Campo 13 (paciente capaz/incapaz) não vem mais marcado; passa a ser obrigatório escolher.',
     'Botão "Limpar tudo" para começar do zero (inclui unidade, CNES, médico e CNS salvos).',
@@ -313,18 +320,28 @@ document.getElementById('versao').onclick=()=>mostrarNovidades(true);
 
 // ---- CIDs filtrados pelos medicamentos escolhidos ----
 // Procura o medicamento na tabela da SESA-PR (sesa.js); sem correspondência, usa cids.js.
+// "núcleo" do nome: sem acento/espaços, sem prefixo de programa, até a última dose (ex.: FORMOTEROL6MCG+BUDESONIDA200MCG)
+function nucleo(n){const c=String(n).split('(')[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/^PRSDOR\s+/,'').replace(/\s+/g,'');const m=c.match(/^.*\d(MG\/ML|MCG|MG|ML|UI|G)/);return m?m[0]:c;}
 function sesaDoMed(nome){
-  const S=window.SESA;if(!S)return null;
-  const base=norm(nome.split('(')[0]).replace(/\s+/g,' ');
-  let hits=S.meds.filter(e=>{const n=norm(e.nome);return base===n||base.startsWith(n+' ')||n.startsWith(base);});
-  if(!hits.length){const g=base.split(' ')[0];hits=S.meds.filter(e=>norm(e.nome).split(' ')[0]===g);}
+  const S=window.SESA;if(!S||!S.meds)return null;
+  const k=nucleo(nome);let hits=S.meds.filter(e=>nucleo(e.nome)===k);
+  if(!hits.length){const g=norm(nome).replace(/^PRSDOR\s+/,'').split(/[\s\d(+]/)[0];if(g.length>=4)hits=S.meds.filter(e=>norm(e.nome).replace(/^PRSDOR\s+/,'').split(/[\s\d(+]/)[0]===g);}
   return hits.length?hits:null;
 }
+// Diagnóstico por extenso: usa o nome completo de cids.js quando existe; senão expande abreviações do DATASUS.
+const DIAG_FULL=new Map();(window.PCDT||[]).forEach(g=>g.cids.forEach(([c,d])=>DIAG_FULL.set(c,d)));
+const ABREV=[[/\bC\//g,'COM '],[/\bS\//g,'SEM '],[/\bOUTR\b/g,'OUTRAS'],[/\bNE\b/g,'NÃO ESPECIFICADA'],[/\bDOENC\b/g,'DOENÇA'],[/\bDOEN\b/g,'DOENÇA'],
+  [/\bINSUF\b/g,'INSUFICIÊNCIA'],[/\bCOMPLIC\b/g,'COMPLICAÇÕES'],[/\bCOMPL\b/g,'COMPLICAÇÕES'],[/\bESPEC\b/g,'ESPECIFICADAS'],[/\bSINDR\b/g,'SÍNDROME'],
+  [/\bMULT\b/g,'MÚLTIPLAS'],[/\bDEFIC\b/g,'DEFICIÊNCIAS'],[/\bCEREBR\b/g,'CEREBRAL'],[/\bPRIM\b/g,'PRIMÁRIA'],[/\bFORM\b/g,'FORMAS'],[/\bEPILEP\b/g,'EPILEPSIA']];
+function diagExtenso(c,d){if(DIAG_FULL.has(c))return DIAG_FULL.get(c);let t=' '+String(d||'')+' ';ABREV.forEach(([r,v])=>t=t.replace(r,v));return t.replace(/\s+/g,' ').trim();}
 function cidsDosMeds(){
   const out=new Map(),protos=new Set(),semTabela=[],docs=[];
   for(let i=1;i<=6;i++){const nome=$('med'+i).value.trim();if(!nome)continue;
     const hs=sesaDoMed(nome);
-    if(hs){hs.forEach(h=>{protos.add(h.pcdt);h.cids.forEach(([c,dg])=>out.set(c,dg));});docs.push({med:nome,docs:hs[0].docs,fonte:'SESA-PR'});continue;}
+    if(hs){const porP=new Map();hs.forEach(h=>{protos.add(h.pcdt);h.cids.forEach(([c,dg])=>out.set(c,diagExtenso(c,dg)));const e=porP.get(h.pcdt)||{docs:h.docs,cids:new Set()};h.cids.forEach(([c])=>e.cids.add(c));porP.set(h.pcdt,e);});
+      // com CID escolhido, mostra só o(s) protocolo(s) que aceitam esse CID
+      const cidAt=$('cid').value.trim().toUpperCase();let ps=[...porP];const f=ps.filter(([,e])=>e.cids.has(cidAt));if(f.length)ps=f;
+      ps.forEach(([pc,e])=>docs.push({med:nome+(porP.size>1?' — '+pc:''),docs:e.docs,fonte:'SESA-PR'}));continue;}
     const m=norm(nome).toLowerCase();const g=(window.PCDT||[]).find(p=>p.meds.some(k=>m.startsWith(k)));
     if(!g){semTabela.push(nome);continue;}
     protos.add(g.protocolo);g.cids.forEach(([c,dg])=>out.set(c,dg));}
@@ -353,12 +370,12 @@ function atualizarCids(){
   cids.forEach((dg,c)=>{
     const o=document.createElement('option');o.value=c;o.label=dg;dl.append(o);
     const l=document.createElement('label');const r=document.createElement('input');r.type='radio';r.name='cidpick';r.value=c;r.checked=c===atual;
-    r.onchange=()=>{cidEl.value=c;$('diag').value=dg;};l.append(r,document.createTextNode(' '+c+' — '+dg));box.append(l);});
+    r.onchange=()=>{cidEl.value=c;$('diag').value=dg;atualizarCids();atualizarDocs();};l.append(r,document.createTextNode(' '+c+' — '+dg));box.append(l);});
   if(atual&&!cids.has(atual))info.textContent+=' ⚠ O CID atual ('+atual+') não está na lista deste protocolo.';
 }
 for(let i=1;i<=6;i++)$('med'+i).addEventListener('input',()=>{atualizarCids();atualizarDocs();});
 F.querySelectorAll('[name=tiposol]').forEach(r=>r.addEventListener('change',atualizarDocs));
-$('cid').addEventListener('input',()=>{const {cids}=cidsDosMeds();const c=$('cid').value.trim().toUpperCase();if(cids.has(c))$('diag').value=cids.get(c);atualizarCids();});
+$('cid').addEventListener('input',()=>{const {cids}=cidsDosMeds();const c=$('cid').value.trim().toUpperCase();if(cids.has(c))$('diag').value=cids.get(c);atualizarCids();atualizarDocs();});
 atualizarCids();atualizarDocs();
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 

@@ -16,6 +16,7 @@ Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.ht
 
 | Versão | Data e hora | Mudanças |
 |---|---|---|
+| 1.6.0 | 30/11/2026 14:50 | CIDs, diagnóstico e documentos exigidos (inicial/adequação/renovação) da SESA-PR para os medicamentos principais (`sesa.js`); medicamentos estaduais na busca; documentos filtrados pelo CID; diagnóstico por extenso; campo 13 sem pré-marcação; botão Limpar tudo; leitura de consulta agendada (Ag); quebras de linha da anamnese no PDF; hora na versão |
 | 1.5.0 | 30/11/2026 14:09 | CID e diagnóstico mostram só os CIDs do protocolo dos medicamentos escolhidos (`cids.js`); telefone não é mais preenchido pelo cadastro; número e data da versão na página e aviso de novidades |
 | 1.4.0 | 30/11/2026 14:04 | Peso, altura, médico e unidade lidos em qualquer formato de colagem; rascunho de anamnese com DM/HAS de "Outros", alergia medicamentosa e tipo de glicemia; configuração da Netlify |
 | 1.3.0 | 30/11/2026 08:55 | Opções de marcar para unidade (CNES) e médico (CNS) |
@@ -24,4 +25,4 @@ Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.ht
 | 1.0.0 | 25/11/2026 15:23 | Primeira versão: formulário, lista de medicamentos do CEAF e geração do PDF |
 
 ### Publicação
-A Netlify publica a cada mudança na `main`. Para economizar créditos, as mudanças são acumuladas na branch de desenvolvimento e só vão para a `main` depois da aprovação do responsável.
+A Netlify publica a cada mudança na `main` (branch de produção configurada na Netlify). Para economizar créditos, as mudanças são acumuladas na branch de desenvolvimento e só vão para a `main` depois da aprovação do responsável.
