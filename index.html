@@ -48,6 +48,8 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
 
 <form id="f" autocomplete="off">
 <fieldset><legend>Médico e estabelecimento</legend>
+ <label>Unidade</label><div class="opts" id="preUni"></div>
+ <label>Médico</label><div class="opts" id="preMed"></div>
  <div class="row">
   <div><label>1 · CNES *</label><input name="cnes" maxlength="7" inputmode="numeric" data-keep></div>
   <div class="w2"><label>2 · Estabelecimento de saúde</label><input name="estab" data-keep></div>
@@ -199,8 +201,8 @@ document.getElementById('btnCola').onclick=()=>{
   const num=s=>parseFloat(String(s||'').replace(',','.'));
   if(num(d.peso)>0){$('peso').value=String(Math.round(num(d.peso)*10)/10).replace('.',',');ok.push('peso');}
   if(num(d.alt)>0){const a=num(d.alt);$('altura').value=String(Math.round(a<3?a*100:a));ok.push('altura');}
-  if(d.medico){$('medico').value=titulo(d.medico).replace(/^/,'');ok.push('médico');}
-  if(d.unidade){$('estab').value=d.unidade;ok.push('estabelecimento');}
+  if(d.medico){const p=acharPreset(MEDICOS,d.medico);if(p)aplicar('med',p);else $('medico').value=titulo(d.medico);ok.push(p?'médico + CNS':'médico');}
+  if(d.unidade){const p=acharPreset(UNIDADES,d.unidade);if(p)aplicar('uni',p);else $('estab').value=d.unidade;ok.push(p?'estabelecimento + CNES':'estabelecimento');}
   if(d.data){const [D,M,Y]=d.data.split('/');$('data').value=`${Y}-${M}-${D}`;ok.push('data');}
   F.querySelectorAll('[data-keep]').forEach(x=>x.dispatchEvent(new Event('input',{bubbles:true})));
   // rascunho de anamnese (só se vazia)
@@ -213,8 +215,22 @@ document.getElementById('btnCola').onclick=()=>{
     if(ex.length)p.push(`Em ${d.data||'consulta'}: `+ex.join(', ')+'.');
     $('anamnese').value=p.join(' ');updCnt();ok.push('rascunho da anamnese');
   }
-  document.getElementById('colaMsg').textContent=ok.length?'Preenchido: '+ok.join(', ')+'. Confira e complete: CNES, CNS do médico, medicamentos, CID e anamnese.':'Não reconheci o formato colado.';
+  document.getElementById('colaMsg').textContent=ok.length?'Preenchido: '+ok.join(', ')+'. Confira e complete: '+[!$('cnes').value&&'CNES',!$('cnsmed').value&&'CNS do médico','medicamentos','CID','anamnese'].filter(Boolean).join(', ')+'.':'Não reconheci o formato colado.';
 };
+const UNIDADES=[{nome:'USF Jardim Zeballos',cod:'7826117'},{nome:'USF Vila Alta',cod:'2783576'}];
+const MEDICOS=[{nome:'ALNO POIARES VIEIRA',cod:'704107127001673'},{nome:'PATRICIA RODRIGUES MELO',cod:'700505194792654'}];
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+function acharPreset(list,txt){const t=norm(txt);return list.find(p=>t.includes(norm(p.nome))||norm(p.nome).includes(t));}
+function aplicar(tipo,p){
+  if(tipo==='uni'){$('cnes').value=p.cod;$('estab').value=p.nome;}else{$('medico').value=p.nome;$('cnsmed').value=p.cod;}
+  const r=document.querySelector(`#${tipo==='uni'?'preUni':'preMed'} input[value="${p.cod}"]`);if(r)r.checked=true;
+  ['cnes','estab','medico','cnsmed'].forEach(n=>$(n).dispatchEvent(new Event('input',{bubbles:true})));
+}
+function montarPresets(id,list,tipo){const box=document.getElementById(id);
+  list.forEach(p=>{const l=document.createElement('label');const i=document.createElement('input');i.type='radio';i.name='pre_'+tipo;i.value=p.cod;
+    i.onchange=()=>aplicar(tipo,p);l.append(i,document.createTextNode(` ${p.nome} (${p.cod})`));box.append(l);});
+  const cur=tipo==='uni'?$('cnes').value:$('cnsmed').value;const r=box.querySelector(`input[value="${cur}"]`);if(r)r.checked=true;}
+montarPresets('preUni',UNIDADES,'uni');montarPresets('preMed',MEDICOS,'med');
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 
 function validar(){
