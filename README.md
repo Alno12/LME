@@ -16,6 +16,7 @@ Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.ht
 
 | Versão | Data e hora | Mudanças |
 |---|---|---|
+| 1.9.0 | 30/11/2026 20:44 | LME do Programa Paraná Sem Dor (`lme-prsdor.pdf`): CID R52.1/R52.2, CIDs secundários, anamnese estruturada (dor > 30 dias, EVA, refratariedade), nome social; troca automática ao escolher codeína; Enter avança campos (peso → altura); nome do arquivo sem acentos |
 | 1.8.0 | 30/11/2026 19:35 | App instalável pelo Chrome (PWA, funciona offline); checklist de documentos para imprimir (inicial/adequação/renovação); nome do arquivo "LME - Medicamento - Paciente - Data"; PDF editável; frases rápidas na anamnese; v1.7.0 arquivada em `/v1.7.0/` |
 | 1.7.0 | 30/11/2026 18:56 | TER preenchido e impresso junto com o LME (dislipidemia, DM2, insuficiência cardíaca, DRC, clopidogrel, asma — `ter/`); campos CRM, UF, cidade e CNS do paciente; links para baixar TER/relatórios/LME oficiais; dados SESA-PR de donepezila, memantina, rivastigmina e galantamina; aviso formoterol+budesonida na DPOC; ao colar, anamnese e campos 18/19 em branco |
 | 1.6.0 | 30/11/2026 14:50 | CIDs, diagnóstico e documentos exigidos (inicial/adequação/renovação) da SESA-PR para os medicamentos principais (`sesa.js`); medicamentos estaduais na busca; documentos filtrados pelo CID; diagnóstico por extenso; campo 13 sem pré-marcação; botão Limpar tudo; leitura de consulta agendada (Ag); quebras de linha da anamnese no PDF; hora na versão |
