@@ -168,6 +168,21 @@ function parseCadastro(t){
   d.cns=get(/^Cart[aã]o\s*SUS[^:]*:/i).replace(/\D/g,'');
   d.cpf=get(/^CPF\s*:/i).replace(/\D/g,'');
   d.raca=get(/^Ra[cç]a\s*\/?\s*Cor\s*:/i).toUpperCase();
+  d.sexo=get(/^Sexo\s*:/i).toUpperCase();
+  d.idade=(get(/^Data de nascimento[^:]*:/i).match(/(\d+)\s*ano/)||[])[1]||'';
+  d.alergia=get(/^Alergias\s*:?$/i);
+  // doenças crônicas (PPDC)
+  const dc=new Set();if(/PPDC DM/i.test(t))dc.add('DM');if(/PPDC HA/i.test(t))dc.add('HAS');d.dc=[...dc];
+  // primeira consulta da tabela (mais recente)
+  const iAt=L.findIndex(l=>/^At\s+\d{2}\/\d{2}\/\d{4}/.test(l));
+  if(iAt>=0){
+    const c=L[iAt].split('\t').map(s=>s.trim());d.data=(L[iAt].match(/\d{2}\/\d{2}\/\d{4}/)||[])[0];
+    if(c.length>=4){d.unidade=c[1];d.medico=c[c.length-1];}
+    const ins=L.slice(iAt+1).find(l=>/^Insc:/i.test(l))||'';
+    let v=ins.split('\t').map(s=>s.trim());
+    if(v.length>=8){[,d.peso,d.alt,,,d.temp,d.pa,d.imc,,d.glic,d.o2,,d.pulso]=v;}
+    else{const m=ins.match(/(\d{1,3},\d{3})\s+(\d,\d{2})/);if(m){d.peso=m[1];d.alt=m[2];}d.pa=(ins.match(/\b\d{2,3}\/\d{2,3}\b/)||[])[0];}
+  }
   return d;
 }
 function setRadio(n,v){const r=F.querySelector(`[name="${n}"][value="${v}"]`);if(r)r.checked=true;}
@@ -181,7 +196,24 @@ document.getElementById('btnCola').onclick=()=>{
   else if(d.cns.length===15){setRadio('doctipo','1');$('docnum').value=d.cns;ok.push('CNS');}
   const rc={BRANCA:'0',AMARELA:'1',PRETA:'2',INDIGENA:'3','INDÍGENA':'3',PARDA:'4'}[d.raca];if(rc){setRadio('raca',rc);ok.push('raça/cor');}
   setRadio('por','0');
-  document.getElementById('colaMsg').textContent=ok.length?'Preenchido: '+ok.join(', ')+'. Falta: peso, altura e dados clínicos.':'Não reconheci o formato colado.';
+  const num=s=>parseFloat(String(s||'').replace(',','.'));
+  if(num(d.peso)>0){$('peso').value=String(Math.round(num(d.peso)*10)/10).replace('.',',');ok.push('peso');}
+  if(num(d.alt)>0){const a=num(d.alt);$('altura').value=String(Math.round(a<3?a*100:a));ok.push('altura');}
+  if(d.medico){$('medico').value=titulo(d.medico).replace(/^/,'');ok.push('médico');}
+  if(d.unidade){$('estab').value=d.unidade;ok.push('estabelecimento');}
+  if(d.data){const [D,M,Y]=d.data.split('/');$('data').value=`${Y}-${M}-${D}`;ok.push('data');}
+  F.querySelectorAll('[data-keep]').forEach(x=>x.dispatchEvent(new Event('input',{bubbles:true})));
+  // rascunho de anamnese (só se vazia)
+  if(!$('anamnese').value.trim()){
+    const p=[];const fem=/FEM/.test(d.sexo);
+    p.push(`Paciente ${fem?'feminina':(d.sexo?'masculino':'')}${d.idade?', '+d.idade+' anos':''}.`.replace('Paciente ,','Paciente,'));
+    if(d.dc.length)p.push('Comorbidades: '+d.dc.join(', ')+'.');
+    if(d.alergia&&!/^(Outros:\s*)?$/i.test(d.alergia))p.push('Alergias/obs.: '+d.alergia.replace(/^Outros:\s*/i,'')+'.');
+    const ex=[];if(d.pa)ex.push('PA '+d.pa+' mmHg');if(num(d.imc))ex.push('IMC '+d.imc);if(num(d.glic))ex.push('glicemia capilar '+Math.round(num(d.glic))+' mg/dL');
+    if(ex.length)p.push(`Em ${d.data||'consulta'}: `+ex.join(', ')+'.');
+    $('anamnese').value=p.join(' ');updCnt();ok.push('rascunho da anamnese');
+  }
+  document.getElementById('colaMsg').textContent=ok.length?'Preenchido: '+ok.join(', ')+'. Confira e complete: CNES, CNS do médico, medicamentos, CID e anamnese.':'Não reconheci o formato colado.';
 };
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 
