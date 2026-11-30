@@ -6,6 +6,7 @@
 <title>Preenchedor de LME</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="meds.js"></script>
+<script src="cids.js"></script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1c2430;--mut:#5b6676;--line:#d5dae1;--acc:#0b6bcb;--err:#c0392b}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151a;--card:#1a2028;--fg:#e6ebf1;--mut:#9aa6b5;--line:#2c3540;--acc:#4ea1f3;--err:#ff7b6b}}
@@ -43,7 +44,7 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
 </head>
 <body>
 <main>
-<h1>Preenchedor de LME — CEAF 2026</h1>
+<h1>Preenchedor de LME — CEAF 2026 <small id="versao" style="font-size:.6em;font-weight:500;color:var(--mut)"></small></h1>
 <p class="sub">Preencha os campos e gere o PDF do Laudo de Solicitação. Os dados do médico e do estabelecimento ficam salvos neste navegador; os do paciente, não.</p>
 
 <form id="f" autocomplete="off">
@@ -89,6 +90,9 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
   <div><label>9 · CID-10 *</label><input name="cid" maxlength="5" style="text-transform:uppercase"></div>
   <div class="w2"><label>10 · Diagnóstico</label><input name="diag"></div>
  </div>
+ <datalist id="cidlist"></datalist>
+ <div id="cidInfo" class="hint" style="margin-top:6px"></div>
+ <div id="cidOpts" class="opts"></div>
  <label>11 · Anamnese *</label><textarea name="anamnese"></textarea>
  <div class="cnt" id="cntAn"></div>
  <label>12 · Tratamento prévio / atual? *</label>
@@ -159,7 +163,7 @@ F.addEventListener('input',e=>{
 function updCnt(){const n=$('anamnese').value.length,el=document.getElementById('cntAn');el.textContent=n+' caracteres'+(n>900?' — texto longo, a fonte será reduzida':'');el.className='cnt'+(n>1400?' over':'');}
 updCnt();
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
-  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data')return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});updCnt();};
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});updCnt();atualizarCids();};
 
 function parseCadastro(t){
   const L=t.split(/\r?\n/).map(s=>s.trim());const get=re=>{for(let i=0;i<L.length;i++){const m=L[i].match(re);if(m){const rest=L[i].slice(m[0].length).trim();if(rest)return rest;for(let j=i+1;j<L.length;j++)if(L[j])return /:$/.test(L[j])?'':L[j];}}return '';};
@@ -206,7 +210,6 @@ document.getElementById('btnCola').onclick=()=>{
   const d=parseCadastro(document.getElementById('cola').value),ok=[];
   if(d.nome){$('nome').value=d.nome;ok.push('nome');}
   if(d.mae&&!/n[aã]o informad/i.test(d.mae)){$('mae').value=d.mae;ok.push('mãe');}
-  if(d.tel){$('tel1').value=d.tel;ok.push('telefone');}
   if(d.cpf.length===11){setRadio('doctipo','0');$('docnum').value=d.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');ok.push('CPF');}
   else if(d.cns.length===15){setRadio('doctipo','1');$('docnum').value=d.cns;ok.push('CNS');}
   const rc={BRANCA:'0',AMARELA:'1',PRETA:'2',INDIGENA:'3','INDÍGENA':'3',PARDA:'4'}[d.raca];if(rc){setRadio('raca',rc);ok.push('raça/cor');}
@@ -244,6 +247,36 @@ function montarPresets(id,list,tipo){const box=document.getElementById(id);
     i.onchange=()=>aplicar(tipo,p);l.append(i,document.createTextNode(` ${p.nome} (${p.cod})`));box.append(l);});
   const cur=tipo==='uni'?$('cnes').value:$('cnsmed').value;const r=box.querySelector(`input[value="${cur}"]`);if(r)r.checked=true;}
 montarPresets('preUni',UNIDADES,'uni');montarPresets('preMed',MEDICOS,'med');
+// ---- versão ----
+const VERSAO='1.5.0';
+document.getElementById('versao').textContent='v'+VERSAO;
+
+// ---- CIDs filtrados pelos medicamentos escolhidos ----
+function cidsDosMeds(){
+  const out=new Map(),protos=new Set(),semTabela=[];
+  for(let i=1;i<=6;i++){const m=norm($('med'+i).value).toLowerCase();if(!m)continue;
+    const g=(window.PCDT||[]).find(p=>p.meds.some(k=>m.startsWith(k)));
+    if(!g){semTabela.push($('med'+i).value.trim());continue;}
+    protos.add(g.protocolo);g.cids.forEach(([c,dg])=>out.set(c,dg));}
+  return {cids:out,protos:[...protos],semTabela};
+}
+function atualizarCids(){
+  const {cids,protos,semTabela}=cidsDosMeds();const box=document.getElementById('cidOpts'),info=document.getElementById('cidInfo'),dl=document.getElementById('cidlist');
+  box.textContent='';dl.textContent='';
+  const cidEl=$('cid');
+  if(!cids.size){cidEl.removeAttribute('list');info.textContent=semTabela.length?'Sem tabela de CIDs para: '+semTabela.join(', ')+'. Digite o CID manualmente.':'Escolha o medicamento para ver os CIDs aceitos.';return;}
+  cidEl.setAttribute('list','cidlist');
+  info.textContent='CIDs aceitos — '+protos.join(' / ')+(semTabela.length?'. Sem tabela: '+semTabela.join(', '):'')+'. Toque para escolher:';
+  const atual=cidEl.value.trim().toUpperCase();
+  cids.forEach((dg,c)=>{
+    const o=document.createElement('option');o.value=c;o.label=dg;dl.append(o);
+    const l=document.createElement('label');const r=document.createElement('input');r.type='radio';r.name='cidpick';r.value=c;r.checked=c===atual;
+    r.onchange=()=>{cidEl.value=c;$('diag').value=dg;};l.append(r,document.createTextNode(' '+c+' — '+dg));box.append(l);});
+  if(atual&&!cids.has(atual))info.textContent+=' ⚠ O CID atual ('+atual+') não está na lista deste protocolo.';
+}
+for(let i=1;i<=6;i++)$('med'+i).addEventListener('input',atualizarCids);
+$('cid').addEventListener('input',()=>{const {cids}=cidsDosMeds();const c=$('cid').value.trim().toUpperCase();if(cids.has(c))$('diag').value=cids.get(c);atualizarCids();});
+atualizarCids();
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 
 function validar(){
