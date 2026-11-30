@@ -14,6 +14,7 @@ TERS = {
     'drc':          {'titulo': 'TER Doença renal crônica', 'protocolos': ['doenca renal cronica']},
     'clopidogrel':  {'titulo': 'TER Clopidogrel', 'protocolos': ['antiplaquetaria']},
     'asma':         {'titulo': 'TER Asma', 'protocolos': ['asma']},
+    'prsdor':       {'titulo': 'TER Programa Paraná Sem Dor (codeína, morfina, metadona, gabapentina)', 'protocolos': ['parana sem dor']},
 }
 
 
@@ -53,6 +54,10 @@ def gabarito(nome):
                     add('paciente_eu', campo(pi, x0, base(w) + 2, x1 - x0 - 4, 10))
                 # linha do médico: "____ (nome do médico" ou "médico ____ (nome"
                 linha_txt = ' '.join(o['text'] for o in ws if abs(o['top'] - w['top']) < 4)
+                mm = re.match(r'^m[ée]dico(_{10,})$', t)
+                if mm and not out['campos'].get('medico_linha'):
+                    xi = w['x0'] + (w['x1'] - w['x0']) * mm.start(1) / len(t) + 2
+                    add('medico_linha', campo(pi, xi, base(w) + 2, w['x1'] - xi - 2, 10))
                 if re.match(r'^_{10,}', t) and not out['campos'].get('medico_linha') and 'paciente' not in linha_txt and not linha_txt.startswith('Eu,'):
                     resto = [o for o in ws if abs(o['top'] - w['top']) < 4 and o['x0'] > w['x0']]
                     m = re.match(r'^_+', t)
@@ -62,6 +67,13 @@ def gabarito(nome):
                     elif any(o['text'].startswith('(nome') for o in resto) or (
                             not resto and any(0 < o['top'] - w['top'] < 18 and o['text'].startswith('(nome') and 'dico' in ' '.join(x['text'] for x in ws if abs(x['top'] - o['top']) < 4) for o in ws)):
                         add('medico_linha', campo(pi, w['x0'] + 2, base(w) + 2, w['x1'] - w['x0'] - 4, 10))
+            # linha "( ) codeína ( ) morfina ( ) metadona ( ) gabapentina": posição do X de cada medicamento
+            for i, w in enumerate(ws):
+                nome = re.sub(r'[^a-z]', '', w['text'].lower().replace('í', 'i'))
+                if nome in ('codeina', 'morfina', 'metadona', 'gabapentina') and i >= 2 and ws[i - 2]['text'] == '(' and ws[i - 1]['text'] == ')':
+                    ab, fe = ws[i - 2], ws[i - 1]
+                    if abs(ab['top'] - w['top']) < 4:
+                        add('chk_' + nome, campo(pi, ab['x1'] + (fe['x0'] - ab['x1'] - 5.3) / 2, H - w['bottom'] + 2.2, 7, 8))
             # quadro final: rótulos
             for l in linhas(pg):
                 t, lb = l['text'], H - l['bottom'] + 1.5
@@ -74,8 +86,11 @@ def gabarito(nome):
                     return o['x0'] if o else None
                 if re.match(r'^Local', t):
                     xl = fim('Local'); xd = ini('Data')
-                    add('local', campo(pi, xl, lb, (xd or direita) - xl - 8))
-                    if xd: add('data', campo(pi, fim('Data'), lb, 90))
+                    if xd and xd - xl < 30:  # "Local: Data:" colados: escreve "cidade, data" depois de "Data:"
+                        add('local', campo(pi, fim('Data'), lb, direita - fim('Data') - 8)); out['localData'] = True
+                    else:
+                        add('local', campo(pi, xl, lb, (xd or direita) - xl - 8))
+                        if xd: add('data', campo(pi, fim('Data'), lb, 90))
                 elif re.match(r'^Data:?$', t.strip()) and 'data' not in out['campos']:
                     add('data', campo(pi, l['x1'] + 4, lb, 120))
                 elif t.startswith('Nome do paciente'):
@@ -86,9 +101,15 @@ def gabarito(nome):
                     add('responsavel', campo(pi, l['x1'] + 4, lb, direita - l['x1'] - 8))
                 elif t.startswith('Médico responsável'):
                     xm = fim('responsável'); xc = ini('CRM'); xu = ini('UF')
-                    add('medico', campo(pi, xm, lb, (xc or direita) - xm - 6))
+                    if (xc or direita) - xm < 90:  # pouco espaço até "CRM": nome na linha de baixo
+                        add('medico', campo(pi, l['x0'], lb - 13, 300))
+                    else:
+                        add('medico', campo(pi, xm, lb, (xc or direita) - xm - 6))
                     if xc: add('crm', campo(pi, fim('CRM'), lb, (xu or direita) - fim('CRM') - 6))
                     if xu: add('uf', campo(pi, fim('UF'), lb, 30))
+                elif 'data_medico' not in out['campos'] and any(re.match(r'^Data:_{3,}', o['text']) for o in lw) and not t.strip().startswith('Data:'):
+                    o = next(o for o in lw if re.match(r'^Data:_{3,}', o['text']))
+                    add('data_medico', campo(pi, o['x0'] + (o['x1'] - o['x0']) * 5 / len(o['text']) + 2, lb + 2, 90))
                 elif re.match(r'^Data:?\s*_{5,}', t.strip()):
                     o = lw[0]; xx = o['x0'] + (o['x1'] - o['x0']) * 5 / len(o['text']) + 2 if '_' in o['text'] else o['x1'] + 2
                     add('data_medico', campo(pi, xx, lb + 2, 90))
