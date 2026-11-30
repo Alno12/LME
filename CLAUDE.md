@@ -1,0 +1,26 @@
+# Regras do projeto (Preenchedor de LME)
+
+## Publicação — só com aprovação
+- A Netlify publica automaticamente a branch `main` (produção). Cada publicação gasta créditos.
+- Desenvolver e salvar sempre na branch de desenvolvimento (`claude/gallant-galileo-mci7nd`). Push nela é livre: não publica nada.
+- **Nunca** enviar para a `main` sem o responsável aprovar explicitamente a versão (ex.: "aprovo a 1.7.0").
+- Acumular várias mudanças numa mesma versão. Antes de pedir aprovação, listar as mudanças que entram.
+- A prévia para testes é o artifact do claude.ai, não a Netlify.
+
+## Versão
+- Toda versão publicada tem número (semver `X.Y.Z`), data e horário (fuso de Brasília).
+- Ao publicar: acrescentar item no topo de `HISTORICO` em `index.html` (`v`, `data`, `hora`, `novidades`),
+  registrar a linha na tabela do `README.md` e criar a tag `vX.Y.Z`.
+- Enquanto a versão está em preparação, `hora` fica `'--:--'`; o horário real é preenchido no momento de enviar para a `main`.
+- O aviso de novidades aparece sozinho para quem abre uma versão nova (controle em `localStorage` `lme-versao-vista`).
+
+## Antes de publicar — testar
+- Colagem do prontuário nos formatos já vistos (com tabulações, espaços, uma célula por linha; consulta "At" e só "Ag").
+- CIDs/documentos dos medicamentos principais: dapagliflozina, atorvastatina, clopidogrel, ciprofibrato, fenofibrato,
+  mesalazina, codeína, oxibutinina, formoterol+budesonida (Alenia), gabapentina.
+- Geração do PDF (anamnese com várias linhas), aviso de novidades, botões "Novo paciente" e "Limpar tudo".
+
+## Preferências do usuário
+- Telefone do paciente não é preenchido automaticamente.
+- Campo 13 (capaz/incapaz) nunca vem pré-marcado.
+- Dados da SESA-PR (`sesa.js`): consultar o serviço com pausa longa entre buscas (≥ 60 s); ele bloqueia excesso de pedidos.
