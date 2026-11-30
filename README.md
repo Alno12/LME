@@ -12,13 +12,16 @@ Uso local: `python3 -m http.server` nesta pasta e abrir http://localhost:8000.
 ## Versões
 
 Número e data aparecem no topo da página; clicar neles mostra o histórico. Ao abrir uma versão nova, a página mostra um aviso com as novidades (uma vez por navegador).
-Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.html` (versão, data, novidades), registre aqui e crie a tag `vX.Y.Z`.
+Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.html` (versão, data, hora, novidades), registre aqui e crie a tag `vX.Y.Z`.
 
-| Versão | Data | Mudanças |
+| Versão | Data e hora | Mudanças |
 |---|---|---|
-| 1.5.0 | 30/11/2026 | CID e diagnóstico mostram só os CIDs do protocolo dos medicamentos escolhidos (`cids.js`); telefone não é mais preenchido pelo cadastro; número e data da versão na página e aviso de novidades |
-| 1.4.0 | 30/11/2026 | Peso, altura, médico e unidade lidos em qualquer formato de colagem; rascunho de anamnese com DM/HAS de "Outros", alergia medicamentosa e tipo de glicemia; configuração da Netlify |
-| 1.3.0 | 30/11/2026 | Opções de marcar para unidade (CNES) e médico (CNS) |
-| 1.2.0 | 30/11/2026 | Importa peso, altura, médico, unidade, data e rascunho de anamnese do prontuário |
-| 1.1.0 | 30/11/2026 | Colar dados do cadastro do paciente |
-| 1.0.0 | 25/11/2026 | Primeira versão: formulário, lista de medicamentos do CEAF e geração do PDF |
+| 1.5.0 | 30/11/2026 14:09 | CID e diagnóstico mostram só os CIDs do protocolo dos medicamentos escolhidos (`cids.js`); telefone não é mais preenchido pelo cadastro; número e data da versão na página e aviso de novidades |
+| 1.4.0 | 30/11/2026 14:04 | Peso, altura, médico e unidade lidos em qualquer formato de colagem; rascunho de anamnese com DM/HAS de "Outros", alergia medicamentosa e tipo de glicemia; configuração da Netlify |
+| 1.3.0 | 30/11/2026 08:55 | Opções de marcar para unidade (CNES) e médico (CNS) |
+| 1.2.0 | 30/11/2026 08:15 | Importa peso, altura, médico, unidade, data e rascunho de anamnese do prontuário |
+| 1.1.0 | 30/11/2026 08:13 | Colar dados do cadastro do paciente |
+| 1.0.0 | 25/11/2026 15:23 | Primeira versão: formulário, lista de medicamentos do CEAF e geração do PDF |
+
+### Publicação
+A Netlify publica a cada mudança na `main`. Para economizar créditos, as mudanças são acumuladas na branch de desenvolvimento e só vão para a `main` depois da aprovação do responsável.
