@@ -274,6 +274,13 @@ montarPresets('preUni',UNIDADES,'uni');montarPresets('preMed',MEDICOS,'med');
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
+  {v:'1.6.0',data:'30/11/2026',hora:'--:--',novidades:[
+    'CIDs, diagnósticos e protocolo vindos da consulta oficial da SESA-PR (onde disponível).',
+    'Novo quadro "Documentos e exames exigidos", separado em Solicitação inicial, Adequação e Renovação.',
+    'Campo 13 (paciente capaz/incapaz) não vem mais marcado; passa a ser obrigatório escolher.',
+    'Botão "Limpar tudo" para começar do zero (inclui unidade, CNES, médico e CNS salvos).',
+    '"Novo paciente" também apaga o texto colado do prontuário.',
+    'Versão agora mostra data e horário da atualização.']},
   {v:'1.5.0',data:'30/11/2026',hora:'14:09',novidades:[
     'CID e diagnóstico: aparecem só os CIDs do protocolo dos medicamentos escolhidos (dislipidemia e dapagliflozina); ao escolher o CID o diagnóstico é preenchido.',
     'Aviso quando o CID digitado não pertence ao protocolo do medicamento.',
