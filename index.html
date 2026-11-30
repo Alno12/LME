@@ -206,16 +206,18 @@ function parseCadastro(t){
   d.negaAlergMed=/Medicamentos\s*:\s*NEGA/i.test(t);d.outros=get(/^Outros\s*:/i);d.dc=[...dc];
   // primeira consulta da tabela (mais recente)
   // leitura independente de tabulações/quebras de linha: pega o trecho da consulta mais recente
-  const mAt=t.match(/\bAt\s+(\d{2}\/\d{2}\/\d{4})/);
+  const mAt=t.match(/\bAt\s+(\d{2}\/\d{2}\/\d{4})/)||t.match(/\bAg\s+(\d{2}\/\d{2}\/\d{4})/);
   if(mAt){
     d.data=mAt[1];
     let seg=t.slice(mAt.index+mAt[0].length);
-    const fim=seg.search(/OBSERVA[CÇ][AÃ]O|\bAt\s+\d{2}\/\d{2}\/\d{4}/i);if(fim>0)seg=seg.slice(0,fim);
+    const fim=seg.search(/OBSERVA[CÇ][AÃ]O|\bA[tg]\s+\d{2}\/\d{2}\/\d{4}/i);if(fim>0)seg=seg.slice(0,fim);
     const pre=seg.split(/Insc\s*:/i);const cab=pre[0];
     // unidade e profissional: colunas por tabulação/linha, senão pelas listas conhecidas
     const cel=cab.replace(/^\s*\d{2}:\d{2}(:\d{2})?/,'').split(/\t|\n/).map(s=>s.trim()).filter(Boolean);
-    if(cel.length>=3){d.unidade=cel[0];d.medico=cel[cel.length-1];}
-    else{const u=UNIDADES.find(p=>norm(cab).includes(norm(p.nome)));if(u)d.unidade=u.nome;const m=MEDICOS.find(p=>norm(cab).includes(norm(p.nome)));if(m)d.medico=m.nome;}
+    // primeiro tenta as unidades/médicos cadastrados (resiste a quebras de linha no nome)
+    const u=UNIDADES.find(p=>norm(cab).includes(norm(p.nome))),mm=MEDICOS.find(p=>norm(cab).includes(norm(p.nome)));
+    if(u)d.unidade=u.nome;else if(cel.length>=3)d.unidade=cel[0];
+    if(mm)d.medico=mm.nome;else if(cel.length>=3)d.medico=cel[cel.length-1];
     // sinais vitais: depois do CRM
     const vit=(pre[1]||cab).replace(/^\s*[A-Z]{2,4}-[A-Z]{2}\s*\d+/i,'');
     let m=vit.match(/(\d{1,3},\d{1,3})\s+([0-2],\d{2})(?!\d)/);
@@ -280,6 +282,7 @@ const HISTORICO=[
     'Campo 13 (paciente capaz/incapaz) não vem mais marcado; passa a ser obrigatório escolher.',
     'Botão "Limpar tudo" para começar do zero (inclui unidade, CNES, médico e CNS salvos).',
     '"Novo paciente" também apaga o texto colado do prontuário.',
+    'Peso, altura, médico e unidade também são lidos quando a consulta aparece só como agendada ("Ag") ou com o nome do médico quebrado em duas linhas.',
     'Versão agora mostra data e horário da atualização.']},
   {v:'1.5.0',data:'30/11/2026',hora:'14:09',novidades:[
     'CID e diagnóstico: aparecem só os CIDs do protocolo dos medicamentos escolhidos (dislipidemia e dapagliflozina); ao escolher o CID o diagnóstico é preenchido.',
