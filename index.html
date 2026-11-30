@@ -7,6 +7,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="meds.js"></script>
 <script src="cids.js"></script>
+<script src="sesa.js"></script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1c2430;--mut:#5b6676;--line:#d5dae1;--acc:#0b6bcb;--err:#c0392b}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151a;--card:#1a2028;--fg:#e6ebf1;--mut:#9aa6b5;--line:#2c3540;--acc:#4ea1f3;--err:#ff7b6b}}
@@ -102,8 +103,13 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
  <input name="tratdesc" placeholder="Relatar tratamentos (se Sim)">
 </fieldset>
 
+<fieldset><legend>Documentos e exames exigidos (SESA-PR)</legend>
+ <div class="opts"><label><input type="radio" name="tiposol" value="nova" checked>Solicitação inicial</label><label><input type="radio" name="tiposol" value="adequacao">Adequação</label><label><input type="radio" name="tiposol" value="renovacao">Renovação</label></div>
+ <div id="docsLista" style="font-size:.92rem"></div>
+</fieldset>
+
 <fieldset><legend>13 · Atestado de capacidade *</legend>
- <div class="opts"><label><input type="radio" name="incapaz" value="0" checked>Paciente capaz</label><label><input type="radio" name="incapaz" value="1">Incapaz</label></div>
+ <div class="opts"><label><input type="radio" name="incapaz" value="0">Paciente capaz</label><label><input type="radio" name="incapaz" value="1">Incapaz</label></div>
  <input name="resp" placeholder="Nome do responsável (se incapaz)">
 </fieldset>
 
@@ -170,7 +176,7 @@ F.addEventListener('input',e=>{
 function updCnt(){const n=$('anamnese').value.length,el=document.getElementById('cntAn');el.textContent=n+' caracteres'+(n>900?' — texto longo, a fonte será reduzida':'');el.className='cnt'+(n>1400?' over':'');}
 updCnt();
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
-  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});updCnt();atualizarCids();};
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});updCnt();atualizarCids();atualizarDocs();};
 
 function parseCadastro(t){
   const L=t.split(/\r?\n/).map(s=>s.trim());const get=re=>{for(let i=0;i<L.length;i++){const m=L[i].match(re);if(m){const rest=L[i].slice(m[0].length).trim();if(rest)return rest;for(let j=i+1;j<L.length;j++)if(L[j])return /:$/.test(L[j])?'':L[j];}}return '';};
@@ -284,13 +290,35 @@ document.getElementById('versao').onclick=()=>mostrarNovidades(true);
 (()=>{let vista=null;try{vista=localStorage.getItem('lme-versao-vista');}catch(e){return;}if(vista!==VERSAO)mostrarNovidades(false);})();
 
 // ---- CIDs filtrados pelos medicamentos escolhidos ----
+// Procura o medicamento na tabela da SESA-PR (sesa.js); sem correspondência, usa cids.js.
+function sesaDoMed(nome){
+  const S=window.SESA;if(!S)return null;
+  const base=norm(nome.split('(')[0]).replace(/\s+/g,' ');
+  let hits=S.meds.filter(e=>{const n=norm(e.nome);return base===n||base.startsWith(n+' ')||n.startsWith(base);});
+  if(!hits.length){const g=base.split(' ')[0];hits=S.meds.filter(e=>norm(e.nome).split(' ')[0]===g);}
+  return hits.length?hits:null;
+}
 function cidsDosMeds(){
-  const out=new Map(),protos=new Set(),semTabela=[];
-  for(let i=1;i<=6;i++){const m=norm($('med'+i).value).toLowerCase();if(!m)continue;
-    const g=(window.PCDT||[]).find(p=>p.meds.some(k=>m.startsWith(k)));
-    if(!g){semTabela.push($('med'+i).value.trim());continue;}
+  const out=new Map(),protos=new Set(),semTabela=[],docs=[];
+  for(let i=1;i<=6;i++){const nome=$('med'+i).value.trim();if(!nome)continue;
+    const hs=sesaDoMed(nome);
+    if(hs){hs.forEach(h=>{protos.add(h.pcdt);h.cids.forEach(([c,dg])=>out.set(c,dg));});docs.push({med:nome,docs:hs[0].docs,fonte:'SESA-PR'});continue;}
+    const m=norm(nome).toLowerCase();const g=(window.PCDT||[]).find(p=>p.meds.some(k=>m.startsWith(k)));
+    if(!g){semTabela.push(nome);continue;}
     protos.add(g.protocolo);g.cids.forEach(([c,dg])=>out.set(c,dg));}
-  return {cids:out,protos:[...protos],semTabela};
+  return {cids:out,protos:[...protos],semTabela,docs};
+}
+function atualizarDocs(){
+  const box=document.getElementById('docsLista');if(!box)return;box.textContent='';
+  const tipo=(F.querySelector('[name=tiposol]:checked')||{}).value||'nova';
+  const {docs}=cidsDosMeds();const S=window.SESA;
+  if(!docs.length){box.textContent='Escolha um medicamento para ver os documentos e exames exigidos.';return;}
+  const add=(titulo,lista)=>{if(!lista.length)return;const h=document.createElement('h4');h.textContent=titulo;h.style.margin='10px 0 4px';const ul=document.createElement('ul');ul.style.margin='0';ul.style.paddingLeft='20px';
+    lista.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.append(li);});box.append(h,ul);};
+  if(S&&S.gerais)add('Documentos gerais',S.gerais);
+  const vistos=new Set();
+  docs.forEach(d=>{const l=d.docs.filter(x=>x[tipo]).map(x=>x.d+(x.val?` (validade ${x.val} meses)`:'')).filter(t=>!vistos.has(t));l.forEach(t=>vistos.add(t));add(d.med,l.length?l:['Nada específico além dos documentos gerais.']);});
+  const f=document.createElement('p');f.className='hint';f.textContent='Fonte: consulta de medicamentos da SESA-PR'+(S&&S.data?' em '+S.data:'')+'. Confira no site em caso de dúvida.';box.append(f);
 }
 function atualizarCids(){
   const {cids,protos,semTabela}=cidsDosMeds();const box=document.getElementById('cidOpts'),info=document.getElementById('cidInfo'),dl=document.getElementById('cidlist');
@@ -306,13 +334,14 @@ function atualizarCids(){
     r.onchange=()=>{cidEl.value=c;$('diag').value=dg;};l.append(r,document.createTextNode(' '+c+' — '+dg));box.append(l);});
   if(atual&&!cids.has(atual))info.textContent+=' ⚠ O CID atual ('+atual+') não está na lista deste protocolo.';
 }
-for(let i=1;i<=6;i++)$('med'+i).addEventListener('input',atualizarCids);
+for(let i=1;i<=6;i++)$('med'+i).addEventListener('input',()=>{atualizarCids();atualizarDocs();});
+F.querySelectorAll('[name=tiposol]').forEach(r=>r.addEventListener('change',atualizarDocs));
 $('cid').addEventListener('input',()=>{const {cids}=cidsDosMeds();const c=$('cid').value.trim().toUpperCase();if(cids.has(c))$('diag').value=cids.get(c);atualizarCids();});
-atualizarCids();
+atualizarCids();atualizarDocs();
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 
 function validar(){
-  const req={cnes:'CNES',nome:'Nome do paciente',mae:'Nome da mãe',peso:'Peso',altura:'Altura',med1:'Medicamento 1',cid:'CID-10',anamnese:'Anamnese',trat:'Tratamento prévio',medico:'Médico',cnsmed:'CNS do médico',data:'Data'};
+  const req={cnes:'CNES',nome:'Nome do paciente',mae:'Nome da mãe',peso:'Peso',altura:'Altura',med1:'Medicamento 1',cid:'CID-10',anamnese:'Anamnese',trat:'Tratamento prévio',incapaz:'Atestado de capacidade (13)',medico:'Médico',cnsmed:'CNS do médico',data:'Data'};
   return Object.entries(req).filter(([k])=>!val(k)).map(([,v])=>v);
 }
 
