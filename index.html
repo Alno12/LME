@@ -59,6 +59,12 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
  </div>
 </fieldset>
 
+<fieldset><legend>Colar dados do cadastro</legend>
+ <p class="hint">Cole aqui o cadastro do paciente (Usuário Serviço, Filiação, Telefone, Cartão SUS, CPF, Raça/Cor...) e clique em Preencher.</p>
+ <textarea id="cola" style="min-height:80px" placeholder="Usuário Serviço:&#10;7456-2 NOME DO PACIENTE&#10;..."></textarea>
+ <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button type="button" id="btnCola">Preencher campos</button><span class="hint" id="colaMsg"></span></div>
+</fieldset>
+
 <fieldset><legend>Paciente</legend>
  <div class="row">
   <div class="w2"><label>3 · Nome completo *</label><input name="nome"></div>
@@ -153,6 +159,30 @@ updCnt();
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
   F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data')return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});updCnt();};
 
+function parseCadastro(t){
+  const L=t.split(/\r?\n/).map(s=>s.trim());const get=re=>{for(let i=0;i<L.length;i++){const m=L[i].match(re);if(m){const rest=L[i].slice(m[0].length).trim();if(rest)return rest;for(let j=i+1;j<L.length;j++)if(L[j])return /:$/.test(L[j])?'':L[j];}}return '';};
+  const d={};
+  d.nome=get(/^Usu[aá]rio\s*Servi[cç]o\s*:/i).replace(/^[\d.\-\/]+\s+/,'');
+  const fil=get(/^Filia[cç][aã]o\s*:/i);d.mae=fil.split('/')[0].trim();
+  d.tel=get(/^Telefone\s*:/i);
+  d.cns=get(/^Cart[aã]o\s*SUS[^:]*:/i).replace(/\D/g,'');
+  d.cpf=get(/^CPF\s*:/i).replace(/\D/g,'');
+  d.raca=get(/^Ra[cç]a\s*\/?\s*Cor\s*:/i).toUpperCase();
+  return d;
+}
+function setRadio(n,v){const r=F.querySelector(`[name="${n}"][value="${v}"]`);if(r)r.checked=true;}
+function titulo(s){return s.toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase()).replace(/\s(Da|De|Do|Das|Dos|E)\s/g,m=>m.toLowerCase());}
+document.getElementById('btnCola').onclick=()=>{
+  const d=parseCadastro(document.getElementById('cola').value),ok=[];
+  if(d.nome){$('nome').value=d.nome;ok.push('nome');}
+  if(d.mae&&!/n[aã]o informad/i.test(d.mae)){$('mae').value=d.mae;ok.push('mãe');}
+  if(d.tel){$('tel1').value=d.tel;ok.push('telefone');}
+  if(d.cpf.length===11){setRadio('doctipo','0');$('docnum').value=d.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');ok.push('CPF');}
+  else if(d.cns.length===15){setRadio('doctipo','1');$('docnum').value=d.cns;ok.push('CNS');}
+  const rc={BRANCA:'0',AMARELA:'1',PRETA:'2',INDIGENA:'3','INDÍGENA':'3',PARDA:'4'}[d.raca];if(rc){setRadio('raca',rc);ok.push('raça/cor');}
+  setRadio('por','0');
+  document.getElementById('colaMsg').textContent=ok.length?'Preenchido: '+ok.join(', ')+'. Falta: peso, altura e dados clínicos.':'Não reconheci o formato colado.';
+};
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 
 function validar(){
