@@ -242,8 +242,7 @@ document.getElementById('btnCola').onclick=()=>{
   if(d.mae&&!/n[aã]o informad/i.test(d.mae)){$('mae').value=d.mae;ok.push('mãe');}
   if(d.cpf.length===11){setRadio('doctipo','0');$('docnum').value=d.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');ok.push('CPF');}
   else if(d.cns.length===15){setRadio('doctipo','1');$('docnum').value=d.cns;ok.push('CNS');}
-  const rc={BRANCA:'0',AMARELA:'1',PRETA:'2',INDIGENA:'3','INDÍGENA':'3',PARDA:'4'}[d.raca];if(rc){setRadio('raca',rc);ok.push('raça/cor');}
-  setRadio('por','0');
+  // campos 18 (preenchido por) e 19 (raça/cor) ficam "em branco": preenchidos pelo paciente/responsável
   const num=s=>parseFloat(String(s||'').replace(',','.'));
   if(num(d.peso)>0){$('peso').value=String(Math.round(num(d.peso)*10)/10).replace('.',',');ok.push('peso');}
   if(num(d.alt)>0){const a=num(d.alt);$('altura').value=String(Math.round(a<3?a*100:a));ok.push('altura');}
@@ -251,16 +250,7 @@ document.getElementById('btnCola').onclick=()=>{
   if(d.unidade){const p=acharPreset(UNIDADES,d.unidade);if(p)aplicar('uni',p);else $('estab').value=d.unidade;ok.push(p?'estabelecimento + CNES':'estabelecimento');}
   if(d.data){const [D,M,Y]=d.data.split('/');$('data').value=`${Y}-${M}-${D}`;ok.push('data');}
   F.querySelectorAll('[data-keep]').forEach(x=>x.dispatchEvent(new Event('input',{bubbles:true})));
-  // rascunho de anamnese (só se vazia)
-  if(!$('anamnese').value.trim()){
-    const p=[];const fem=/FEM/.test(d.sexo);
-    p.push(`Paciente ${fem?'feminina':(d.sexo?'masculino':'')}${d.idade?', '+d.idade+' anos':''}.`.replace('Paciente ,','Paciente,'));
-    if(d.dc.length)p.push('Comorbidades: '+d.dc.join(', ')+'.');
-    if(d.negaAlergMed)p.push('Nega alergia medicamentosa.');
-    const ex=[];if(d.pa)ex.push('PA '+d.pa+' mmHg');if(num(d.imc))ex.push('IMC '+d.imc);if(num(d.glic))ex.push('glicemia capilar '+(d.glicTipo?d.glicTipo+' ':'')+Math.round(num(d.glic))+' mg/dL');
-    if(ex.length)p.push(`Em ${d.data||'consulta'}: `+ex.join(', ')+'.');
-    $('anamnese').value=p.join(' ');updCnt();ok.push('rascunho da anamnese');
-  }
+  // anamnese fica em branco: escrita pelo médico
   document.getElementById('colaMsg').textContent=ok.length?'Preenchido: '+ok.join(', ')+'. Confira e complete: '+[!$('cnes').value&&'CNES',!$('cnsmed').value&&'CNS do médico','medicamentos','CID','anamnese'].filter(Boolean).join(', ')+'.':'Não reconheci o formato colado.';
 };
 const UNIDADES=[{nome:'USF Jardim Zeballos',cod:'7826117'},{nome:'USF Vila Alta',cod:'2783576'}];
@@ -280,6 +270,9 @@ montarPresets('preUni',UNIDADES,'uni');montarPresets('preMed',MEDICOS,'med');
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
+  {v:'1.7.0',data:'--/--/----',hora:'--:--',novidades:[
+    'Ao colar o prontuário, a anamnese fica em branco (sem rascunho automático).',
+    'Ao colar o prontuário, os campos 18 (preenchido por) e 19 (raça/cor) ficam em "em branco".']},
   {v:'1.6.0',data:'30/11/2026',hora:'14:50',novidades:[
     'CIDs, diagnóstico e protocolo vindos da consulta oficial da SESA-PR para: dapagliflozina, atorvastatina, clopidogrel, ciprofibrato, fenofibrato, mesalazina, codeína, oxibutinina, formoterol+budesonida (Alenia) e gabapentina (além de abatacepte, acitretina, adalimumabe e ácido nicotínico/ursodesoxicólico).',
     'Medicamentos de programas estaduais (oxibutinina, codeína do Paraná Sem Dor) agora aparecem na busca de medicamentos.',
