@@ -40,11 +40,13 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:
 iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;margin-top:10px;display:none}
 .hint{font-size:.8rem;color:var(--mut)}
 @media (max-width:600px){.w2{grid-column:auto}.medtbl td.q input{font-size:13px}}
+#novidades::backdrop{background:rgba(0,0,0,.45)}
+#novLista h3{font-size:.95rem;margin:10px 0 4px}#novLista ul{margin:0;padding-left:20px}
 </style>
 </head>
 <body>
 <main>
-<h1>Preenchedor de LME — CEAF 2026 <small id="versao" style="font-size:.6em;font-weight:500;color:var(--mut)"></small></h1>
+<h1>Preenchedor de LME — CEAF 2026 <small id="versao" title="Ver histórico de versões" style="cursor:pointer;font-size:.6em;font-weight:500;color:var(--mut)"></small></h1>
 <p class="sub">Preencha os campos e gere o PDF do Laudo de Solicitação. Os dados do médico e do estabelecimento ficam salvos neste navegador; os do paciente, não.</p>
 
 <form id="f" autocomplete="off">
@@ -137,6 +139,11 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
  <div id="msg"></div>
 </div>
 </form>
+<dialog id="novidades" style="max-width:560px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:16px 18px">
+ <h2 style="margin:0 0 6px;font-size:1.15rem">Novidades do sistema</h2>
+ <div id="novLista" style="max-height:60vh;overflow:auto"></div>
+ <div style="text-align:right;margin-top:10px"><button type="button" class="pri" id="novOk">Entendi</button></div>
+</dialog>
 <iframe id="pv" title="Pré-visualização"></iframe>
 </main>
 
@@ -248,8 +255,33 @@ function montarPresets(id,list,tipo){const box=document.getElementById(id);
   const cur=tipo==='uni'?$('cnes').value:$('cnsmed').value;const r=box.querySelector(`input[value="${cur}"]`);if(r)r.checked=true;}
 montarPresets('preUni',UNIDADES,'uni');montarPresets('preMed',MEDICOS,'med');
 // ---- versão ----
-const VERSAO='1.5.0';
-document.getElementById('versao').textContent='v'+VERSAO;
+// Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
+const HISTORICO=[
+  {v:'1.5.0',data:'30/11/2026',novidades:[
+    'CID e diagnóstico: aparecem só os CIDs do protocolo dos medicamentos escolhidos (dislipidemia e dapagliflozina); ao escolher o CID o diagnóstico é preenchido.',
+    'Aviso quando o CID digitado não pertence ao protocolo do medicamento.',
+    'O telefone do paciente não é mais preenchido automaticamente.',
+    'Número e data da versão no topo, e este aviso de novidades.']},
+  {v:'1.4.0',data:'30/11/2026',novidades:['Peso, altura, médico e unidade lidos em qualquer formato de colagem.','Rascunho de anamnese com DM/HAS, alergia medicamentosa e tipo de glicemia.']},
+  {v:'1.3.0',data:'30/11/2026',novidades:['Opções de marcar para unidade (CNES) e médico (CNS).']},
+  {v:'1.2.0',data:'30/11/2026',novidades:['Importa peso, altura, médico, unidade, data e rascunho de anamnese do prontuário.']},
+  {v:'1.1.0',data:'30/11/2026',novidades:['Colar dados do cadastro do paciente.']},
+  {v:'1.0.0',data:'25/11/2026',novidades:['Primeira versão.']}
+];
+const VERSAO=HISTORICO[0].v, DATA_VERSAO=HISTORICO[0].data;
+document.getElementById('versao').textContent='v'+VERSAO+' · '+DATA_VERSAO;
+function mostrarNovidades(todas){
+  const dlg=document.getElementById('novidades'),box=document.getElementById('novLista');box.textContent='';
+  let vista='';try{vista=localStorage.getItem('lme-versao-vista')||'';}catch(e){}
+  const cmp=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0);return 0;};
+  const lista=todas||!vista?HISTORICO.slice(0,todas?HISTORICO.length:1):HISTORICO.filter(h=>cmp(h.v,vista)>0);
+  lista.forEach(h=>{const t=document.createElement('h3');t.textContent='v'+h.v+' — '+h.data;const ul=document.createElement('ul');
+    h.novidades.forEach(n=>{const li=document.createElement('li');li.textContent=n;ul.append(li);});box.append(t,ul);});
+  if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+}
+document.getElementById('novOk').onclick=()=>{try{localStorage.setItem('lme-versao-vista',VERSAO);}catch(e){}const d=document.getElementById('novidades');d.close?d.close():d.removeAttribute('open');};
+document.getElementById('versao').onclick=()=>mostrarNovidades(true);
+(()=>{let vista=null;try{vista=localStorage.getItem('lme-versao-vista');}catch(e){return;}if(vista!==VERSAO)mostrarNovidades(false);})();
 
 // ---- CIDs filtrados pelos medicamentos escolhidos ----
 function cidsDosMeds(){
