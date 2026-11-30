@@ -13,6 +13,7 @@ TERS = {
     'ic':           {'titulo': 'TER Insuficiência cardíaca (FEr)', 'protocolos': ['insuficiencia cardiaca']},
     'drc':          {'titulo': 'TER Doença renal crônica', 'protocolos': ['doenca renal cronica']},
     'clopidogrel':  {'titulo': 'TER Clopidogrel', 'protocolos': ['antiplaquetaria']},
+    'asma':         {'titulo': 'TER Asma', 'protocolos': ['asma']},
 }
 
 
@@ -58,7 +59,8 @@ def gabarito(nome):
                     if '(nome' in t:  # traço grudado em "(nome do médico"
                         x1 = w['x0'] + (w['x1'] - w['x0']) * m.end() / len(t)
                         add('medico_linha', campo(pi, w['x0'] + 2, base(w) + 2, x1 - w['x0'] - 4, 10))
-                    elif any(o['text'].startswith('(nome') for o in resto):
+                    elif any(o['text'].startswith('(nome') for o in resto) or (
+                            not resto and any(0 < o['top'] - w['top'] < 18 and o['text'].startswith('(nome') and 'dico' in ' '.join(x['text'] for x in ws if abs(x['top'] - o['top']) < 4) for o in ws)):
                         add('medico_linha', campo(pi, w['x0'] + 2, base(w) + 2, w['x1'] - w['x0'] - 4, 10))
             # quadro final: rótulos
             for l in linhas(pg):

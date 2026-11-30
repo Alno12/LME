@@ -291,8 +291,11 @@ const HISTORICO=[
     'Ao colar o prontuário, a anamnese fica em branco (sem rascunho automático).',
     'Ao colar o prontuário, os campos 18 (preenchido por) e 19 (raça/cor) ficam em "em branco".',
     'Documentos exigidos com link "⬇ baixar modelo" para o TER, relatórios médicos e LME oficiais da SESA-PR.',
-    'TER preenchido automaticamente e impresso junto com o LME (dislipidemia, DM2/dapagliflozina, insuficiência cardíaca, doença renal crônica e clopidogrel).',
-    'Novos campos: CRM, UF do CRM e cidade do médico (salvos no navegador) e CNS do paciente (vem do prontuário colado).']},
+    'TER preenchido automaticamente e impresso junto com o LME (dislipidemia, DM2/dapagliflozina, insuficiência cardíaca, doença renal crônica, clopidogrel e asma).',
+    'Novos campos: CRM, UF do CRM e cidade do médico (salvos no navegador) e CNS do paciente (vem do prontuário colado).',
+    'CIDs e documentos da SESA-PR também para donepezila, memantina, rivastigmina e galantamina (Doença de Alzheimer).',
+    'TER de Asma incluído.',
+    'Aviso para formoterol + budesonida na DPOC: novas solicitações não são mais aceitas pela SESA-PR (Portaria nº 29/2025).']},
   {v:'1.6.0',data:'30/11/2026',hora:'14:50',novidades:[
     'CIDs, diagnóstico e protocolo vindos da consulta oficial da SESA-PR para: dapagliflozina, atorvastatina, clopidogrel, ciprofibrato, fenofibrato, mesalazina, codeína, oxibutinina, formoterol+budesonida (Alenia) e gabapentina (além de abatacepte, acitretina, adalimumabe e ácido nicotínico/ursodesoxicólico).',
     'Medicamentos de programas estaduais (oxibutinina, codeína do Paraná Sem Dor) agora aparecem na busca de medicamentos.',
@@ -365,6 +368,13 @@ function atualizarDocs(){
   const tipo=(F.querySelector('[name=tiposol]:checked')||{}).value||'nova';
   const {docs}=cidsDosMeds();const S=window.SESA;
   if(!docs.length){box.textContent='Escolha um medicamento para ver os documentos e exames exigidos.';return;}
+  // Aviso SESA-PR: formoterol+budesonida não é mais aceito para INICIAR tratamento de DPOC (Portaria Conjunta MS nº 29/2025)
+  const temFB=[1,2,3,4,5,6].some(i=>{const n=semAc($('med'+i).value);return n.includes('formoterol')&&n.includes('budesonida');});
+  const cidJ44=/^J44/.test($('cid').value.trim().toUpperCase());
+  if(temFB&&cidJ44){const w=document.createElement('p');w.style.cssText='background:#fff3cd;color:#664d03;border:1px solid #ffda6a;border-radius:8px;padding:8px 10px;margin:4px 0 8px';
+    w.textContent=tipo==='nova'?'⚠ DPOC: desde a Portaria Conjunta MS nº 29/2025, a SESA-PR NÃO aceita novas solicitações de formoterol + budesonida para DPOC. Só é mantido para quem já usa e está bem controlado (renovação/adequação).'
+      :'ℹ DPOC: formoterol + budesonida só é mantido para pacientes que já usam e estão com bom controle clínico (Portaria Conjunta MS nº 29/2025).';
+    box.append(w);}
   const add=(titulo,lista)=>{if(!lista.length)return;const h=document.createElement('h4');h.textContent=titulo;h.style.margin='10px 0 4px';const ul=document.createElement('ul');ul.style.margin='0';ul.style.paddingLeft='20px';
     lista.forEach(it=>{const li=document.createElement('li');const o=typeof it==='string'?{t:it}:it;li.append(document.createTextNode(o.t));
       if(o.link&&/^https:\/\/www\.documentador\.pr\.gov\.br\//.test(o.link)){const a=document.createElement('a');a.href=o.link;a.target='_blank';a.rel='noopener';a.textContent=' ⬇ baixar modelo';a.style.whiteSpace='nowrap';li.append(a);}
@@ -407,7 +417,7 @@ const terDesmarcado=new Set();
 function atualizarTers(){
   const box=document.getElementById('terLista');if(!box)return;box.textContent='';
   const ks=tersAplicaveis();
-  if(!ks.length){box.textContent='Nenhum TER disponível para os medicamentos escolhidos (disponíveis: dislipidemia, DM2/dapagliflozina, insuficiência cardíaca, doença renal crônica e clopidogrel).';return;}
+  if(!ks.length){box.textContent='Nenhum TER disponível para os medicamentos escolhidos (disponíveis: dislipidemia, DM2/dapagliflozina, insuficiência cardíaca, doença renal crônica, clopidogrel e asma).';return;}
   ks.forEach(k=>{const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.value=k;c.checked=!terDesmarcado.has(k);
     c.onchange=()=>{if(c.checked)terDesmarcado.delete(k);else terDesmarcado.add(k);};l.append(c,document.createTextNode(' '+TERS[k].titulo));box.append(l);});
 }
