@@ -283,6 +283,7 @@ const HISTORICO=[
     'Botão "Limpar tudo" para começar do zero (inclui unidade, CNES, médico e CNS salvos).',
     '"Novo paciente" também apaga o texto colado do prontuário.',
     'Peso, altura, médico e unidade também são lidos quando a consulta aparece só como agendada ("Ag") ou com o nome do médico quebrado em duas linhas.',
+    'Quebras de linha da anamnese saem no PDF como linhas separadas (antes viravam "?").',
     'Versão agora mostra data e horário da atualização.']},
   {v:'1.5.0',data:'30/11/2026',hora:'14:09',novidades:[
     'CID e diagnóstico: aparecem só os CIDs do protocolo dos medicamentos escolhidos (dislipidemia e dapagliflozina); ao escolher o CID o diagnóstico é preenchido.',
@@ -380,7 +381,11 @@ let BASE=null;
 async function base(){ if(!BASE){const r=await fetch('lme-2026.pdf');if(!r.ok)throw new Error('Não foi possível carregar o formulário em branco');BASE=await r.arrayBuffer();} return BASE; }
 
 function fit(font,t,size,w,min=6){while(size>min&&font.widthOfTextAtSize(t,size)>w)size-=.25;return size;}
-function safe(font,t){return [...(t||'')].map(c=>{try{font.encodeText(c);return c;}catch(e){return '?';}}).join('');}
+// Troca caracteres que a fonte do PDF não suporta. Quebras de linha são preservadas;
+// tabulação vira espaço; aspas/travessões "tipográficos" viram equivalentes simples.
+function safe(font,t){
+  t=String(t||'').replace(/\r\n?/g,'\n').replace(/\t/g,' ').replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u00A0/g,' ');
+  return [...t].map(c=>{if(c==='\n')return c;try{font.encodeText(c);return c;}catch(e){return '?';}}).join('');}
 
 function wrap(font,text,size,w){
   const out=[];for(const para of text.split(/\n/)){let line='';for(const word of para.split(/\s+/)){const t=line?line+' '+word:word;
