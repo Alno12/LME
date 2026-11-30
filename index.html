@@ -142,6 +142,7 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
  <button type="button" class="pri" id="gen">Gerar PDF</button>
  <button type="button" id="prev">Pré-visualizar</button>
  <button type="button" id="novo">Novo paciente</button>
+ <button type="button" id="limparTudo">Limpar tudo</button>
  <div id="msg"></div>
 </div>
 </form>
@@ -175,8 +176,18 @@ F.addEventListener('input',e=>{
 });
 function updCnt(){const n=$('anamnese').value.length,el=document.getElementById('cntAn');el.textContent=n+' caracteres'+(n>900?' — texto longo, a fonte será reduzida':'');el.className='cnt'+(n>1400?' over':'');}
 updCnt();
+document.getElementById('limparTudo').onclick=()=>{
+  if(!confirm('Limpar TODOS os campos, inclusive unidade, CNES, médico e CNS salvos?'))return;
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.name==='data')return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});
+  document.querySelectorAll('#preUni input,#preMed input').forEach(r=>r.checked=false);
+  const c=document.getElementById('cola');if(c)c.value='';const cm=document.getElementById('colaMsg');if(cm)cm.textContent='';
+  try{localStorage.removeItem(KEY);}catch(e){}
+  $('data').valueAsDate=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);
+  document.getElementById('msg').textContent='';const pv=document.getElementById('pv');pv.style.display='none';pv.removeAttribute('src');
+  updCnt();atualizarCids();atualizarDocs();
+};
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
-  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});updCnt();atualizarCids();atualizarDocs();};
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();};
 
 function parseCadastro(t){
   const L=t.split(/\r?\n/).map(s=>s.trim());const get=re=>{for(let i=0;i<L.length;i++){const m=L[i].match(re);if(m){const rest=L[i].slice(m[0].length).trim();if(rest)return rest;for(let j=i+1;j<L.length;j++)if(L[j])return /:$/.test(L[j])?'':L[j];}}return '';};
