@@ -7,3 +7,5 @@
 3. **CID formatado automaticamente**: ao digitar `m199` vira `M19.9` — sempre maiúscula e com ponto antes do
    terceiro número (vale para o CID principal e para os CIDs secundários do Paraná Sem Dor).
 4. **Cidade em maiúsculas no TER**: "Guaíra - PR" deve sair como "GUAÍRA - PR" no campo Local (todos os TERs).
+5. **"Autorizo o Ministério da Saúde... ( ) Sim ( ) Não"**: marcar sempre o **Não**, em todos os TERs que tiverem essa
+   opção (alguns, como insuficiência cardíaca e DRC, não têm o Sim/Não — conferir um por um).
