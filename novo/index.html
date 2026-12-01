@@ -395,7 +395,8 @@ function preencherDoProntuario(t){
   if(num(d.peso)>0){$('peso').value=String(Math.round(num(d.peso)*10)/10).replace('.',',');ok.push('peso');}
   if(num(d.alt)>0){const a=num(d.alt);$('altura').value=String(Math.round(a<3?a*100:a));ok.push('altura');}
   if(d.crm&&!med.crm){med.crm=d.crm;med.ufcrm=d.crmUf;}
-  if(d.medico){const p=acharPreset(MEDICOS,d.medico);if(p)aplicarPreset('med',p);else if(!med.medico)med.medico=titulo(d.medico);ok.push('médico');}
+  if(d.medico){const p=acharPreset(MEDICOS,d.medico);if(p){aplicarPreset('med',p);ok.push('médico');}else if(!med.medico){med.medico=titulo(d.medico);ok.push('médico');}}
+  if(d.profissional)ok.push('(último atendimento foi de '+titulo(d.profissional)+(d.conselho?' — '+d.conselho:'')+': médico não alterado)');
   if(d.unidade){const p=acharPreset(UNIDADES,d.unidade);if(p)aplicarPreset('uni',p);else if(!med.estab)med.estab=d.unidade;ok.push('unidade');}
   salvarMed();
   const b=el('lido');b.classList.add('on');b.textContent=ok.length?'✓ Lido do prontuário: '+ok.join(', ')+'. Confira abaixo.':'Não reconheci o formato colado.';

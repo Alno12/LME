@@ -46,8 +46,12 @@ function parseCadastro(t){
     const u=UNIDADES.find(p=>norm(cab).includes(norm(p.nome))),mm=MEDICOS.find(p=>norm(cab).includes(norm(p.nome)));
     if(u)d.unidade=u.nome;else if(cel.length>=3)d.unidade=cel[0];
     if(mm)d.medico=mm.nome;else if(cel.length>=3)d.medico=cel[cel.length-1];
+    // só aceita o profissional como médico se o registro for CRM ou o CBO for de médico (a última consulta pode ser de enfermagem)
+    const cons=((pre[1]||'').match(/^\s*([A-Z]{2,6})\s*-?\s*[A-Z]{2}\s*\d+/i)||[])[1]||'';d.conselho=cons.toUpperCase();
+    const ehMedico=d.conselho==='CRM'||(!d.conselho&&/M[EÉ]DIC[OA]/i.test(cab));
+    if(!ehMedico&&d.medico){d.profissional=d.medico;d.medico='';}
     // sinais vitais: depois do CRM
-    const vit=(pre[1]||cab).replace(/^\s*[A-Z]{2,4}-[A-Z]{2}\s*\d+/i,'');
+    const vit=(pre[1]||cab).replace(/^\s*[A-Z]{2,6}-[A-Z]{2}\s*\d+/i,'');
     let m=vit.match(/(\d{1,3},\d{1,3})\s+([0-2],\d{2})(?!\d)/);
     if(m){d.peso=m[1];d.alt=m[2];}else{m=vit.match(/(\d{1,3},\d{3})/);if(m)d.peso=m[1];}
     const pa=vit.match(/\b(\d{2,3}\/\d{2,3})\b/);
