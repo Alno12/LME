@@ -38,3 +38,5 @@
   Correção de regra ou de PDF vai no núcleo e vale para os dois modos.
 - Os dois modos compartilham no navegador: `lme-medico` (médico/unidade), `lme-frases`, `lme-editavel`.
 - Antes de publicar: comparar PDFs do clássico com a referência (pixel a pixel) e o mesmo cenário nos dois modos.
+- Dados do médico sempre amarrados (nome, CNS, CRM, UF do MESMO médico): médico cadastrado (MEDICOS em `nucleo.js`) sai sempre
+  com os dados do cadastro; CNS/CRM de um cadastrado com nome de outro bloqueia o PDF (`conferirMedico`). Testar com `t28/t29`.

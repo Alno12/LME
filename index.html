@@ -322,7 +322,7 @@ document.getElementById('btnCola').onclick=()=>{
   document.getElementById('colaMsg').textContent=ok.length?'Preenchido: '+ok.join(', ')+'. Confira e complete: '+[!$('cnes').value&&'CNES',!$('cnsmed').value&&'CNS do médico','medicamentos','CID','anamnese'].filter(Boolean).join(', ')+'.':'Não reconheci o formato colado.';
 };
 function aplicar(tipo,p){
-  if(tipo==='uni'){$('cnes').value=p.cod;$('estab').value=p.nome;if(p.cidade)$('cidade').value=p.cidade;}else{$('medico').value=p.nome;$('cnsmed').value=p.cod;if(p.crm){$('crm').value=p.crm;$('ufcrm').value=p.uf||'';}}
+  if(tipo==='uni'){$('cnes').value=p.cod;$('estab').value=p.nome;if(p.cidade)$('cidade').value=p.cidade;}else{$('medico').value=p.nome;$('cnsmed').value=p.cod;$('crm').value=p.crm||'';$('ufcrm').value=p.uf||'';}
   document.getElementById(tipo==='uni'?'selUni':'selMed').value=p.cod;
   ['cnes','estab','medico','cnsmed','crm','ufcrm','cidade'].forEach(n=>$(n).dispatchEvent(new Event('input',{bubbles:true})));
   resumoMedico();
@@ -341,11 +341,18 @@ function resumoMedico(){const v=n=>$(n).value.trim();
   el.append(partes.length?tmp:'Preencher CNES, CNS, CRM e cidade',' — editar');
   if(!v('cnes')||!v('cnsmed')||!v('medico'))document.getElementById('detMed').open=true;}
 ['cnes','estab','medico','cnsmed','crm','ufcrm','cidade'].forEach(n=>$(n).addEventListener('input',resumoMedico));
+// nome trocado à mão: se não for um médico cadastrado, apaga CNS/CRM/UF que eram do anterior
+$('medico').addEventListener('change',()=>{const p=MEDICOS.find(m=>norm(m.nome)===norm($('medico').value));
+  if(p)aplicar('med',p);else{if(MEDICOS.some(m=>soDig(m.cod)===soDig($('cnsmed').value)||(m.crm&&soDig(m.crm)===soDig($('crm').value)))){$('cnsmed').value='';$('crm').value='';$('ufcrm').value='';}
+    document.getElementById('selMed').value=$('medico').value.trim()?'outro':'';['cnsmed','crm','ufcrm'].forEach(n=>$(n).dispatchEvent(new Event('input',{bubbles:true})));}resumoMedico();});
+// dados salvos de versões anteriores: se o nome é de um médico cadastrado, alinha CNS/CRM/UF ao cadastro
+(()=>{const p=MEDICOS.find(m=>norm(m.nome)===norm($('medico').value));if(p&&($('cnsmed').value!==p.cod||$('crm').value!==p.crm||$('ufcrm').value!==p.uf))aplicar('med',p);})();
 montarPresets('selUni',UNIDADES,'uni');montarPresets('selMed',MEDICOS,'med');resumoMedico();
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
   {v:'1.14.0',data:'--/--/----',hora:'--:--',novidades:[
+    'Dados do médico sempre amarrados: ao escolher o médico, nome, CNS, CRM e UF são trocados juntos; médico cadastrado sai sempre com os dados do cadastro; CNS/CRM de um médico com o nome de outro bloqueia o PDF com aviso. CRM da Dra. Patricia (49.411-PR) cadastrado.',
     'Relatório médico específico de DM2 (dapagliflozina) preenchido e impresso junto com o LME e o TER quando o medicamento é dapagliflozina com CID E11: dados do paciente (com data de nascimento), CID, critérios de inclusão, exames (glicemia, HbA1c, TFG), justificativa e médico.']},
   {v:'1.13.0',data:'01/12/2026',hora:'10:48',novidades:[
     'Novo: "modo novo" (beta) em 3 passos, com prévia ao vivo do LME e painel do que falta. Abra pelo link "✨ Experimentar o modo novo" no topo; o modo clássico continua igual.',

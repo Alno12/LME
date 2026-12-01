@@ -9,7 +9,7 @@ function vD(D,k){const v=D&&D[k];return v==null?'':String(v).trim();}
 
 // ---- unidades e médicos cadastrados ----
 const UNIDADES=[{nome:'USF Jardim Zeballos',cod:'7826117',cidade:'Guaíra - PR'},{nome:'USF Vila Alta',cod:'2783576',cidade:'Guaíra - PR'}];
-const MEDICOS=[{nome:'ALNO POIARES VIEIRA',cod:'704107127001673',crm:'49410',uf:'PR'},{nome:'PATRICIA RODRIGUES MELO',cod:'700505194792654',crm:'',uf:'PR'}];
+const MEDICOS=[{nome:'ALNO POIARES VIEIRA',cod:'704107127001673',crm:'49410',uf:'PR'},{nome:'PATRICIA RODRIGUES MELO',cod:'700505194792654',crm:'49411',uf:'PR'}];
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
 function acharPreset(list,txt){const t=norm(txt);return list.find(p=>t.includes(norm(p.nome))||norm(p.nome).includes(t));}
 
@@ -260,9 +260,23 @@ async function paginaRelDM2(doc,E,font,bold,D){
   const d=val('data');if(d){const [Y,M,Dd]=d.split('-');DT(`${Dd}/${M}/${Y}`,[[391.2,430.0],[432.9,471.7],[474.6,546.8]],768.5,9);}
 }
 
+// ---- Conferência dos dados do médico (nome, CNS, CRM e UF sempre do MESMO médico) ----
+// Médico cadastrado: CNS, CRM e UF vêm obrigatoriamente do cadastro dele.
+// CNS ou CRM de um médico cadastrado junto com o nome de outra pessoa: bloqueia (devolve o erro).
+const soDig=v=>String(v||'').replace(/\D/g,'');
+function conferirMedico(D){
+  const nome=norm(D.medico),cns=soDig(D.cnsmed),crm=soDig(D.crm);
+  const p=MEDICOS.find(m=>norm(m.nome)===nome);
+  if(p){D.medico=p.nome;D.cnsmed=p.cod;D.crm=p.crm;D.ufcrm=p.uf;return '';}
+  const dono=MEDICOS.find(m=>(cns&&soDig(m.cod)===cns)||(crm&&m.crm&&soDig(m.crm)===crm));
+  if(dono)return 'Dados do médico não conferem: o nome é "'+(D.medico||'(vazio)')+'", mas o '+(cns&&soDig(dono.cod)===cns?'CNS':'CRM')+' é de '+titulo(dono.nome)+'. Escolha o médico novamente no card "Médico e estabelecimento".';
+  return '';
+}
+
 // Gera o PDF (LME + TERs + checklist) a partir de um objeto de dados D (mesmos nomes dos campos do formulário)
 // mais: D.modelo ('ceaf'|'prsdor'), D.ters (lista), D.editavel, D.incluirChecklist, D.checklist ({secoes,aviso,nomeTipo}).
 async function gerarPDF(D,opts={}){
+  D=Object.assign({},D);const erroMed=conferirMedico(D);if(erroMed)throw new Error(erroMed);
   const val=k=>vD(D,k);
   const {PDFDocument,StandardFonts,rgb,PDFName}=PDFLib;
   const editavel=!!D.editavel;

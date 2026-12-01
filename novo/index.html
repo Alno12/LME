@@ -372,10 +372,16 @@ function abrirMed(){MCAMPOS.forEach(k=>el('m_'+k).value=med[k]||'');
   su.textContent='';sm.textContent='';op(su,'','— escolher —');UNIDADES.forEach(u=>op(su,u.cod,u.nome));op(sm,'','— escolher —');MEDICOS.forEach(m=>op(sm,m.cod,m.nome));
   su.value=UNIDADES.some(u=>u.cod===med.cnes)?med.cnes:'';sm.value=MEDICOS.some(m=>m.cod===med.cnsmed)?med.cnsmed:'';el('dlgMed').showModal();}
 el('selUni').onchange=()=>{const u=UNIDADES.find(x=>x.cod===el('selUni').value);if(u){el('m_cnes').value=u.cod;el('m_estab').value=u.nome;if(u.cidade)el('m_cidade').value=u.cidade;}};
-el('selMed').onchange=()=>{const m=MEDICOS.find(x=>x.cod===el('selMed').value);if(m){el('m_medico').value=m.nome;el('m_cnsmed').value=m.cod;if(m.crm){el('m_crm').value=m.crm;el('m_ufcrm').value=m.uf||'';}}};
-el('medOk').onclick=()=>{MCAMPOS.forEach(k=>med[k]=el('m_'+k).value.trim());salvarMed();el('dlgMed').close();atualizar();};
-el('medchip').onclick=abrirMed;pintarMedChip();
-function aplicarPreset(tipo,p){if(tipo==='uni'){med.cnes=p.cod;med.estab=p.nome;if(p.cidade)med.cidade=p.cidade;}else{med.medico=p.nome;med.cnsmed=p.cod;if(p.crm){med.crm=p.crm;med.ufcrm=p.uf||'';}}salvarMed();}
+el('selMed').onchange=()=>{const m=MEDICOS.find(x=>x.cod===el('selMed').value);if(m){el('m_medico').value=m.nome;el('m_cnsmed').value=m.cod;el('m_crm').value=m.crm||'';el('m_ufcrm').value=m.uf||'';}};
+el('medOk').onclick=()=>{MCAMPOS.forEach(k=>med[k]=el('m_'+k).value.trim());
+  const p=MEDICOS.find(m=>norm(m.nome)===norm(med.medico));
+  if(p){med.medico=p.nome;med.cnsmed=p.cod;med.crm=p.crm;med.ufcrm=p.uf;}
+  else if(MEDICOS.some(m=>soDig(m.cod)===soDig(med.cnsmed)||(m.crm&&soDig(m.crm)===soDig(med.crm)))){alert('CNS ou CRM digitado é de outro médico cadastrado. Confira: para um médico não cadastrado, preencha o CNS e o CRM dele.');return;}
+  salvarMed();el('dlgMed').close();atualizar();};
+el('medchip').onclick=abrirMed;
+(()=>{const p=MEDICOS.find(m=>norm(m.nome)===norm(med.medico));if(p&&(med.cnsmed!==p.cod||med.crm!==p.crm||med.ufcrm!==p.uf)){med.cnsmed=p.cod;med.crm=p.crm;med.ufcrm=p.uf;LS.set(KEY,med);}})();
+pintarMedChip();
+function aplicarPreset(tipo,p){if(tipo==='uni'){med.cnes=p.cod;med.estab=p.nome;if(p.cidade)med.cidade=p.cidade;}else{med.medico=p.nome;med.cnsmed=p.cod;med.crm=p.crm||'';med.ufcrm=p.uf||'';}salvarMed();}
 
 // ---------- passos ----------
 function irPara(n){st.passo=n;document.querySelectorAll('section[data-step]').forEach(s=>s.classList.toggle('on',+s.dataset.step===n));
