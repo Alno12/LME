@@ -258,7 +258,8 @@ rows.addEventListener('click',e=>{const i=e.target.dataset.cp;if(!i)return;const
 rows.addEventListener('input',e=>{const m=(e.target.name||'').match(/^q(\d)_(\d)$/);if(!m)return;const [,i,mes]=m;
   if(mes==='1'){for(let k=2;k<=6;k++){const el=$(`q${i}_${k}`);if(!el.dataset.manual)el.value=e.target.value;}}
   else{if(e.target.value.trim())e.target.dataset.manual='1';else delete e.target.dataset.manual;}});
-$('data').valueAsDate=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);
+function dataHoje(){$('data').valueAsDate=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);}
+dataHoje();
 
 // persistência dos dados do médico
 const KEY='lme-medico';
@@ -280,7 +281,7 @@ document.getElementById('limparTudo').onclick=()=>{
   updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();aplicarModelo();resumoMedico();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);
 };
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
-  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();aplicarModelo();fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);};
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();aplicarModelo();fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);dataHoje();};
 
 function parseCadastro(t){
   const L=t.split(/\r?\n/).map(s=>s.trim());const get=re=>{for(let i=0;i<L.length;i++){const m=L[i].match(re);if(m){const rest=L[i].slice(m[0].length).trim();if(rest)return rest;for(let j=i+1;j<L.length;j++)if(L[j])return /:$/.test(L[j])?'':L[j];}}return '';};
@@ -341,7 +342,7 @@ document.getElementById('btnCola').onclick=()=>{
   if(d.crm&&!$('crm').value){$('crm').value=d.crm;$('ufcrm').value=d.crmUf;$('crm').dispatchEvent(new Event('input',{bubbles:true}));}
   if(d.medico){const p=acharPreset(MEDICOS,d.medico);if(p)aplicar('med',p);else $('medico').value=titulo(d.medico);ok.push(p?'médico + CNS':'médico');}
   if(d.unidade){const p=acharPreset(UNIDADES,d.unidade);if(p)aplicar('uni',p);else $('estab').value=d.unidade;ok.push(p?'estabelecimento + CNES':'estabelecimento');}
-  if(d.data){const [D,M,Y]=d.data.split('/');$('data').value=`${Y}-${M}-${D}`;ok.push('data');}
+  // data da solicitação: fica a de hoje (não usa a data da consulta do prontuário)
   F.querySelectorAll('[data-keep]').forEach(x=>x.dispatchEvent(new Event('input',{bubbles:true})));
   // anamnese fica em branco: escrita pelo médico
   document.getElementById('colaMsg').textContent=ok.length?'Preenchido: '+ok.join(', ')+'. Confira e complete: '+[!$('cnes').value&&'CNES',!$('cnsmed').value&&'CNS do médico','medicamentos','CID','anamnese'].filter(Boolean).join(', ')+'.':'Não reconheci o formato colado.';
@@ -374,6 +375,9 @@ montarPresets('selUni',UNIDADES,'uni');montarPresets('selMed',MEDICOS,'med');res
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
+  {v:'1.11.1',data:'30/11/2026',hora:'21:28',novidades:[
+    'Data da solicitação (campo 16) sempre com a data de hoje, editável. Ao colar o prontuário ela não muda mais para a data da consulta.',
+    '"Novo paciente" volta a data para hoje.']},
   {v:'1.11.0',data:'30/11/2026',hora:'21:11',novidades:[
     'Botão "📤 Compartilhar": envia o PDF por WhatsApp, e-mail etc. pelo menu do aparelho (onde o navegador não permite, baixa o arquivo).',
     'Quantidade do 1º mês copiada sozinha para os outros meses (dá para mudar qualquer mês depois).',

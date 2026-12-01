@@ -16,6 +16,7 @@ Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.ht
 
 | Versão | Data e hora | Mudanças |
 |---|---|---|
+| 1.11.1 | 30/11/2026 21:28 | Data da solicitação sempre a de hoje (editável); colar o prontuário não muda mais a data; "Novo paciente" volta para hoje |
 | 1.11.0 | 30/11/2026 21:11 | Compartilhar PDF (WhatsApp, e-mail); 1º mês copia para os demais; CID formatado (M19.9); card do médico compacto; TER com cidade em maiúsculas e "Não" marcado na autorização; X centralizado no LME do Paraná Sem Dor; fechar pré-visualização |
 | 1.10.0 | 30/11/2026 20:53 | TER do Programa Paraná Sem Dor (`ter/prsdor.pdf`) com o medicamento marcado; pergunta "Programa Paraná Sem Dor?" ao escolher codeína, morfina, metadona ou gabapentina; painel de exames (CT, HDL, LDL, TRIG, HbA1c, glicemia, creatinina) com TFG pela CKD-EPI 2021 |
 | 1.9.0 | 30/11/2026 20:44 | LME do Programa Paraná Sem Dor (`lme-prsdor.pdf`): CID R52.1/R52.2, CIDs secundários, anamnese estruturada (dor > 30 dias, EVA, refratariedade), nome social; troca automática ao escolher codeína; Enter avança campos (peso → altura); nome do arquivo sem acentos |
