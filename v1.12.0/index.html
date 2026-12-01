@@ -932,7 +932,7 @@ document.getElementById('share').onclick=async()=>{
   }catch(e){msg.textContent='Erro ao compartilhar: '+e.message;}
 };
 // app instalável (Chrome): registra o service worker quando servido pelo site
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent/.test(location.hostname)){void 0.catch(()=>{});}
+// cópia arquivada: não registra o app instalável (service worker)
 document.getElementById('prev').onclick=()=>run(false);
 </script>
 </body>

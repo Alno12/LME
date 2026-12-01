@@ -30,3 +30,10 @@
   com faixa "Versão arquivada") e num ramo `versao-X.Y.Z`. Nunca alterar essas cópias.
 - O app é instalável (PWA): `manifest.webmanifest`, `sw.js`, `icons/`. Ao criar arquivo novo que a página carrega
   (ex.: TER novo em `ter/`), incluí-lo em `ESSENCIAIS` no `sw.js` e trocar o nome do `CACHE` (lme-cache-vN).
+
+## Dois modos (desde a v1.13.0)
+- **Clássico**: `index.html` (raiz). **Modo novo** (beta, 3 passos + prévia ao vivo): `novo/index.html`.
+- A lógica comum (leitura do prontuário, CIDs/protocolos SESA-PR, TERs, cálculos, geração do PDF) fica em `nucleo.js`.
+  Correção de regra ou de PDF vai no núcleo e vale para os dois modos.
+- Os dois modos compartilham no navegador: `lme-medico` (médico/unidade), `lme-frases`, `lme-editavel`.
+- Antes de publicar: comparar PDFs do clássico com a referência (pixel a pixel) e o mesmo cenário nos dois modos.
