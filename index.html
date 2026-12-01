@@ -13,6 +13,7 @@
 <script src="cids.js"></script>
 <script src="sesa.js"></script>
 <script src="ter/ters.js"></script>
+<script src="nucleo.js"></script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1c2430;--mut:#5b6676;--line:#d5dae1;--acc:#0b6bcb;--err:#c0392b}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151a;--card:#1a2028;--fg:#e6ebf1;--mut:#9aa6b5;--line:#2c3540;--acc:#4ea1f3;--err:#ff7b6b}}
@@ -284,50 +285,7 @@ document.getElementById('limparTudo').onclick=()=>{
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
   F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();aplicarModelo();fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);dataHoje();};
 
-function parseCadastro(t){
-  const L=t.split(/\r?\n/).map(s=>s.trim());const get=re=>{for(let i=0;i<L.length;i++){const m=L[i].match(re);if(m){const rest=L[i].slice(m[0].length).trim();if(rest)return rest;for(let j=i+1;j<L.length;j++)if(L[j])return /:$/.test(L[j])?'':L[j];}}return '';};
-  const d={};
-  d.nome=get(/^Usu[aá]rio\s*Servi[cç]o\s*:/i).replace(/^[\d.\-\/]+\s+/,'');
-  const fil=get(/^Filia[cç][aã]o\s*:/i);d.mae=fil.split('/')[0].trim();
-  d.tel=get(/^Telefone\s*:/i);
-  d.cns=get(/^Cart[aã]o\s*SUS[^:]*:/i).replace(/\D/g,'');
-  d.cpf=get(/^CPF\s*:/i).replace(/\D/g,'');
-  d.raca=get(/^Ra[cç]a\s*\/?\s*Cor\s*:/i).toUpperCase();
-  d.sexo=get(/^Sexo\s*:/i).toUpperCase();
-  d.idade=(get(/^Data de nascimento[^:]*:/i).match(/(\d+)\s*ano/)||[])[1]||'';
-  d.alergia=get(/^Alergias\s*:?$/i);
-  // doenças crônicas (PPDC)
-  const dc=new Set();if(/PPDC DM|diab[eé]tic/i.test(t))dc.add('DM');if(/PPDC HA|hipertens/i.test(t))dc.add('HAS');
-  d.negaAlergMed=/Medicamentos\s*:\s*NEGA/i.test(t);d.outros=get(/^Outros\s*:/i);d.dc=[...dc];
-  // primeira consulta da tabela (mais recente)
-  // leitura independente de tabulações/quebras de linha: pega o trecho da consulta mais recente
-  const mAt=t.match(/\bAt\s+(\d{2}\/\d{2}\/\d{4})/)||t.match(/\bAg\s+(\d{2}\/\d{2}\/\d{4})/);
-  if(mAt){
-    d.data=mAt[1];
-    let seg=t.slice(mAt.index+mAt[0].length);
-    const fim=seg.search(/OBSERVA[CÇ][AÃ]O|\bA[tg]\s+\d{2}\/\d{2}\/\d{4}/i);if(fim>0)seg=seg.slice(0,fim);
-    const pre=seg.split(/Insc\s*:/i);const cab=pre[0];
-    const crm=(pre[1]||'').match(/^\s*CRM-?([A-Z]{2})\s*(\d+)/i);if(crm){d.crmUf=crm[1].toUpperCase();d.crm=crm[2];}
-    // unidade e profissional: colunas por tabulação/linha, senão pelas listas conhecidas
-    const cel=cab.replace(/^\s*\d{2}:\d{2}(:\d{2})?/,'').split(/\t|\n/).map(s=>s.trim()).filter(Boolean);
-    // primeiro tenta as unidades/médicos cadastrados (resiste a quebras de linha no nome)
-    const u=UNIDADES.find(p=>norm(cab).includes(norm(p.nome))),mm=MEDICOS.find(p=>norm(cab).includes(norm(p.nome)));
-    if(u)d.unidade=u.nome;else if(cel.length>=3)d.unidade=cel[0];
-    if(mm)d.medico=mm.nome;else if(cel.length>=3)d.medico=cel[cel.length-1];
-    // sinais vitais: depois do CRM
-    const vit=(pre[1]||cab).replace(/^\s*[A-Z]{2,4}-[A-Z]{2}\s*\d+/i,'');
-    let m=vit.match(/(\d{1,3},\d{1,3})\s+([0-2],\d{2})(?!\d)/);
-    if(m){d.peso=m[1];d.alt=m[2];}else{m=vit.match(/(\d{1,3},\d{3})/);if(m)d.peso=m[1];}
-    const pa=vit.match(/\b(\d{2,3}\/\d{2,3})\b/);
-    if(pa){d.pa=pa[1];const r=vit.slice(pa.index+pa[0].length);d.imc=(r.match(/^\s*(\d{2},\d{2})/)||[])[1];
-      const g=r.match(/(\d{2,3},\d{2}|-)\s*\/\s*(\d{2,3},\d{2}|-)/);if(g){d.glic=g[1]!=='-'?g[1]:g[2];d.glicTipo=g[1]!=='-'?'em jejum':'pós-prandial';}}
-  }
-  // altura anotada no cadastro (ex.: "alt=1,58", "ALT- 156") se não veio da consulta
-  if(!d.alt){const a=t.match(/\balt\.?\s*[=:\-]?\s*(\d,\d{2}|1\d{2})\b/i);if(a)d.alt=a[1];}
-  return d;
-}
 function setRadio(n,v){const r=F.querySelector(`[name="${n}"][value="${v}"]`);if(r)r.checked=true;}
-function titulo(s){return s.toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase()).replace(/\s(Da|De|Do|Das|Dos|E)\s/g,m=>m.toLowerCase());}
 document.getElementById('btnCola').onclick=()=>{
   const d=parseCadastro(document.getElementById('cola').value),ok=[];
   PAC={sexo:/FEM/.test(d.sexo)?'F':(d.sexo?'M':''),idade:d.idade||''};montarFrases();labsDoPaciente();
@@ -348,10 +306,6 @@ document.getElementById('btnCola').onclick=()=>{
   // anamnese fica em branco: escrita pelo médico
   document.getElementById('colaMsg').textContent=ok.length?'Preenchido: '+ok.join(', ')+'. Confira e complete: '+[!$('cnes').value&&'CNES',!$('cnsmed').value&&'CNS do médico','medicamentos','CID','anamnese'].filter(Boolean).join(', ')+'.':'Não reconheci o formato colado.';
 };
-const UNIDADES=[{nome:'USF Jardim Zeballos',cod:'7826117',cidade:'Guaíra - PR'},{nome:'USF Vila Alta',cod:'2783576',cidade:'Guaíra - PR'}];
-const MEDICOS=[{nome:'ALNO POIARES VIEIRA',cod:'704107127001673',crm:'49410',uf:'PR'},{nome:'PATRICIA RODRIGUES MELO',cod:'700505194792654',crm:'',uf:'PR'}];
-const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
-function acharPreset(list,txt){const t=norm(txt);return list.find(p=>t.includes(norm(p.nome))||norm(p.nome).includes(t));}
 function aplicar(tipo,p){
   if(tipo==='uni'){$('cnes').value=p.cod;$('estab').value=p.nome;if(p.cidade)$('cidade').value=p.cidade;}else{$('medico').value=p.nome;$('cnsmed').value=p.cod;if(p.crm){$('crm').value=p.crm;$('ufcrm').value=p.uf||'';}}
   document.getElementById(tipo==='uni'?'selUni':'selMed').value=p.cod;
@@ -456,35 +410,8 @@ document.getElementById('novOk').onclick=()=>{try{localStorage.setItem('lme-vers
 document.getElementById('versao').onclick=()=>mostrarNovidades(true);
 (()=>{let vista=null;try{vista=localStorage.getItem('lme-versao-vista');}catch(e){return;}if(vista!==VERSAO)mostrarNovidades(false);})();
 
-// ---- CIDs filtrados pelos medicamentos escolhidos ----
-// Procura o medicamento na tabela da SESA-PR (sesa.js); sem correspondência, usa cids.js.
-// "núcleo" do nome: sem acento/espaços, sem prefixo de programa, até a última dose (ex.: FORMOTEROL6MCG+BUDESONIDA200MCG)
-function nucleo(n){const c=String(n).split('(')[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/^PRSDOR\s+/,'').replace(/\s+/g,'');const m=c.match(/^.*\d(MG\/ML|MCG|MG|ML|UI|G)/);return m?m[0]:c;}
-function sesaDoMed(nome){
-  const S=window.SESA;if(!S||!S.meds)return null;
-  const k=nucleo(nome);let hits=S.meds.filter(e=>nucleo(e.nome)===k);
-  if(!hits.length){const g=norm(nome).replace(/^PRSDOR\s+/,'').split(/[\s\d(+]/)[0];if(g.length>=4)hits=S.meds.filter(e=>norm(e.nome).replace(/^PRSDOR\s+/,'').split(/[\s\d(+]/)[0]===g);}
-  return hits.length?hits:null;
-}
-// Diagnóstico por extenso: usa o nome completo de cids.js quando existe; senão expande abreviações do DATASUS.
-const DIAG_FULL=new Map();(window.PCDT||[]).forEach(g=>g.cids.forEach(([c,d])=>DIAG_FULL.set(c,d)));
-const ABREV=[[/\bC\//g,'COM '],[/\bS\//g,'SEM '],[/\bOUTR\b/g,'OUTRAS'],[/\bNE\b/g,'NÃO ESPECIFICADA'],[/\bDOENC\b/g,'DOENÇA'],[/\bDOEN\b/g,'DOENÇA'],
-  [/\bINSUF\b/g,'INSUFICIÊNCIA'],[/\bCOMPLIC\b/g,'COMPLICAÇÕES'],[/\bCOMPL\b/g,'COMPLICAÇÕES'],[/\bESPEC\b/g,'ESPECIFICADAS'],[/\bSINDR\b/g,'SÍNDROME'],
-  [/\bMULT\b/g,'MÚLTIPLAS'],[/\bDEFIC\b/g,'DEFICIÊNCIAS'],[/\bCEREBR\b/g,'CEREBRAL'],[/\bPRIM\b/g,'PRIMÁRIA'],[/\bFORM\b/g,'FORMAS'],[/\bEPILEP\b/g,'EPILEPSIA']];
-function diagExtenso(c,d){if(DIAG_FULL.has(c))return DIAG_FULL.get(c);let t=' '+String(d||'')+' ';ABREV.forEach(([r,v])=>t=t.replace(r,v));return t.replace(/\s+/g,' ').trim();}
-function cidsDosMeds(){
-  const out=new Map(),protos=new Set(),semTabela=[],docs=[];
-  for(let i=1;i<=6;i++){const nome=$('med'+i).value.trim();if(!nome)continue;
-    const hs=sesaDoMed(nome);
-    if(hs){const porP=new Map();hs.forEach(h=>{protos.add(h.pcdt);h.cids.forEach(([c,dg])=>out.set(c,diagExtenso(c,dg)));const e=porP.get(h.pcdt)||{docs:h.docs,cids:new Set()};h.cids.forEach(([c])=>e.cids.add(c));porP.set(h.pcdt,e);});
-      // com CID escolhido, mostra só o(s) protocolo(s) que aceitam esse CID
-      const cidAt=$('cid').value.trim().toUpperCase();let ps=[...porP];const f=ps.filter(([,e])=>e.cids.has(cidAt));if(f.length)ps=f;
-      ps.forEach(([pc,e])=>docs.push({med:nome+(porP.size>1?' — '+pc:''),docs:e.docs,fonte:'SESA-PR'}));continue;}
-    const m=norm(nome).toLowerCase();const g=(window.PCDT||[]).find(p=>p.meds.some(k=>m.startsWith(k)));
-    if(!g){semTabela.push(nome);continue;}
-    protos.add(g.protocolo);g.cids.forEach(([c,dg])=>out.set(c,dg));}
-  return {cids:out,protos:[...protos],semTabela,docs};
-}
+const nomesMeds=()=>[1,2,3,4,5,6].map(i=>$('med'+i).value.trim());
+function cidsDosMeds(){return protocolosDe(nomesMeds(),$('cid').value);}
 function atualizarDocs(){
   const box=document.getElementById('docsLista');if(!box)return;box.textContent='';
   const tipo=(F.querySelector('[name=tiposol]:checked')||{}).value||'nova';
@@ -524,18 +451,7 @@ for(let i=1;i<=6;i++)$('med'+i).addEventListener('input',()=>{atualizarCids();at
 F.querySelectorAll('[name=tiposol]').forEach(r=>r.addEventListener('change',atualizarDocs));
 $('cid').addEventListener('input',()=>{const {cids}=cidsDosMeds();const c=$('cid').value.trim().toUpperCase();if(cids.has(c))$('diag').value=cids.get(c);atualizarCids();atualizarDocs();});
 // ---- TER: quais termos se aplicam aos medicamentos/CID escolhidos ----
-const semAc=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-function terDoProtocolo(pc){const n=semAc(pc);return Object.keys(window.TERS||{}).find(k=>TERS[k].protocolos.some(x=>n.includes(x)));}
-function tersAplicaveis(){
-  if(modo()==='prsdor')return [1,2,3,4,5,6].some(i=>ehPrsdor($('med'+i).value))?['prsdor']:[];
-  const out=[],cidAt=$('cid').value.trim().toUpperCase();
-  for(let i=1;i<=6;i++){const nome=$('med'+i).value.trim();if(!nome)continue;
-    let prots=[];const hs=sesaDoMed(nome);
-    if(hs){let h2=hs.filter(h=>h.cids.some(([c])=>c===cidAt));if(!h2.length)h2=hs;prots=h2.map(h=>h.pcdt);}
-    else{const m=semAc(nome);const g=(window.PCDT||[]).find(p=>p.meds.some(k=>m.startsWith(k)));if(g)prots=[g.protocolo];}
-    prots.forEach(pc=>{const k=terDoProtocolo(pc);if(k&&k!=='prsdor'&&!out.includes(k))out.push(k);});}
-  return out;
-}
+function tersAplicaveis(){return tersDe(nomesMeds(),$('cid').value,modo());}
 const terDesmarcado=new Set();
 function atualizarTers(){
   const box=document.getElementById('terLista');if(!box)return;box.textContent='';
@@ -604,7 +520,6 @@ document.getElementById('editavel').addEventListener('change',e=>{try{localStora
 // ---- Tipo de LME: CEAF ou Programa Paraná Sem Dor ----
 const evaBox=document.getElementById('evaOpts');
 for(let k=1;k<=10;k++){const l=document.createElement('label');const r=document.createElement('input');r.type='radio';r.name='eva';r.value=String(k);l.append(r,document.createTextNode(' '+k));evaBox.append(l);}
-const PCID_DESC={'R52.1':'DOR CRÔNICA INTRATÁVEL','R52.2':'OUTRA DOR CRÔNICA'};
 function modo(){return (F.querySelector('[name=modelo]:checked')||{}).value||'ceaf';}
 let cidCeaf={cid:'',diag:''};
 function aplicarModelo(auto){
@@ -618,8 +533,6 @@ function aplicarModelo(auto){
 F.querySelectorAll('[name=modelo]').forEach(r=>r.addEventListener('change',()=>aplicarModelo()));
 F.querySelectorAll('[name=pcid]').forEach(r=>r.addEventListener('change',()=>{$('cid').value=r.value;$('diag').value=PCID_DESC[r.value];atualizarDocs();atualizarTers();}));
 // medicamentos do Programa Paraná Sem Dor: ao escolher, pergunta se a solicitação é pelo programa
-const PRSDOR_MEDS=['codeina','morfina','metadona','gabapentina'];
-const ehPrsdor=nome=>{const n=semAc(nome).replace(/^prsdor\s+/,'');return PRSDOR_MEDS.some(k=>n.startsWith(k));};
 const jaPerguntado=new Set();
 function perguntarPrsdor(nome){
   const dlg=document.getElementById('dlgPrsdor');if(dlg.open)return;
@@ -646,17 +559,13 @@ F.addEventListener('keydown',e=>{
 aplicarModelo();
 // ---- exames: valores entram na anamnese (uma linha cada) e a TFG é calculada ----
 const LABS=[['lab_ct','CT',''],['lab_hdl','HDL',''],['lab_ldl','LDL',''],['lab_trig','TRIG',''],['lab_hba1c','HbA1c','%'],['lab_glic','Glicemia jejum',''],['lab_creat','Creatinina',''],['lab_tfg','TFG','']];
-const numBR=v=>parseFloat(String(v||'').replace(',','.'));
-// CKD-EPI 2021 (sem raça): TFG = 142 × min(Cr/κ,1)^α × max(Cr/κ,1)^-1,200 × 0,9938^idade × 1,012 [mulher]
-function tfgCKDEPI(cr,idade,sexo){if(!(cr>0)||!(idade>0)||!sexo)return null;const f=sexo==='F',k=f?0.7:0.9,a=f?-0.241:-0.302;
-  return 142*Math.pow(Math.min(cr/k,1),a)*Math.pow(Math.max(cr/k,1),-1.2)*Math.pow(0.9938,idade)*(f?1.012:1);}
 function calcTFG(){const sx=(F.querySelector('[name=lab_sexo]:checked')||{}).value;
   const t=tfgCKDEPI(numBR(document.getElementById('lab_creat').value),numBR(document.getElementById('lab_idade').value),sx);
   document.getElementById('lab_tfg').value=t?Math.round(t)+' mL/min/1,73m²':'';}
 // LDL pela fórmula de Friedewald (LDL = CT − HDL − TRIG/5), só com TRIG < 400 e se o LDL não foi digitado à mão
 function calcLDL(){const el=document.getElementById('lab_ldl');if(el.dataset.manual)return;
   const ct=numBR(document.getElementById('lab_ct').value),hdl=numBR(document.getElementById('lab_hdl').value),tg=numBR(document.getElementById('lab_trig').value);
-  el.value=(ct>0&&hdl>0&&tg>0&&tg<400)?String(Math.round(ct-hdl-tg/5)):'';
+  const l=friedewald(ct,hdl,tg);el.value=l==null?'':String(l);
   el.title=tg>=400?'TRIG ≥ 400: Friedewald não se aplica, digite o LDL medido':'';}
 // linha dos exames: "Exames de 10/2026: CT = 238, HDL = 40, LDL = 172, TRIG = 128, ..." (uma linha, separada por vírgula)
 const ehLinhaExame=l=>{const t=l.trim().toLowerCase();return /^exames (de|em) /.test(t)||LABS.some(([,rot])=>t.startsWith(rot.toLowerCase()+' ='));};
@@ -676,7 +585,6 @@ F.querySelectorAll('[name=lab_sexo]').forEach(r=>r.addEventListener('change',syn
 function labsDoPaciente(){if(PAC.idade&&!document.getElementById('lab_idade').value)document.getElementById('lab_idade').value=PAC.idade;
   if(PAC.sexo&&!F.querySelector('[name=lab_sexo]:checked')){const r=F.querySelector(`[name=lab_sexo][value=${PAC.sexo}]`);if(r)r.checked=true;}calcTFG();}
 // ---- CID sempre maiúsculo e com ponto: m199 -> M19.9 ----
-function fmtCID(v){v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return /^[A-Z]\d{2}[0-9A-Z]/.test(v)?v.slice(0,3)+'.'+v.slice(3,4):v.slice(0,4);}
 F.addEventListener('input',e=>{const n=e.target.name||'';if(n==='cid'||/^cidsec\d$/.test(n)){const f=fmtCID(e.target.value);if(f!==e.target.value)e.target.value=f;}},true);
 // ---- pré-visualização: fechar ----
 function fecharPreview(){const pv=document.getElementById('pv');pv.style.display='none';pv.removeAttribute('src');document.getElementById('pvBar').style.display='none';}
@@ -708,204 +616,13 @@ function validar(){
   return Object.entries(req).filter(([k])=>!val(k)).map(([,v])=>v);
 }
 
-// ---------- geração do PDF ----------
-// coordenadas (pontos PDF, origem inferior esquerda) obtidas dos campos do formulário oficial
-const COLS=[370,400,434,467,498,529], COLW=[29,34,32,30,30,32];
-const ROWY=[544,525,506,489,470,451];
-const RADIO={
-  trat:{0:[46,324],1:[88,324]}, incapaz:{0:[46,266],1:[84,266]},
-  por:{0:[229,163],1:[277,163],2:[354,163],3:[484,164],4:[45,149]},
-  raca:{0:[45,118],1:[98,116],2:[45,106],3:[98,103],4:[45,91]},
-  doctipo:{0:[45,65],1:[88,65]}
-};
-const BASES={};
-async function base(arq='lme-2026.pdf'){ if(!BASES[arq]){const r=await fetch(arq);if(!r.ok)throw new Error('Não foi possível carregar o formulário em branco');BASES[arq]=await r.arrayBuffer();} return BASES[arq]; }
-
-function fit(font,t,size,w,min=6){while(size>min&&font.widthOfTextAtSize(t,size)>w)size-=.25;return size;}
-// Troca caracteres que a fonte do PDF não suporta. Quebras de linha são preservadas;
-// tabulação vira espaço; aspas/travessões "tipográficos" viram equivalentes simples.
-function safe(font,t){
-  t=String(t||'').replace(/\r\n?/g,'\n').replace(/\t/g,' ').replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u00A0/g,' ');
-  return [...t].map(c=>{if(c==='\n')return c;try{font.encodeText(c);return c;}catch(e){return '?';}}).join('');}
-
-function wrap(font,text,size,w){
-  const out=[];for(const para of text.split(/\n/)){let line='';for(const word of para.split(/\s+/)){const t=line?line+' '+word:word;
-    if(font.widthOfTextAtSize(t,size)<=w)line=t;else{if(line)out.push(line);line=word;}}out.push(line);}return out;
-}
-
-// Escreve texto no PDF: desenhado (fixo) ou como campo de formulário (editável no Chrome/Acrobat).
-function escritor(doc,font,ink,editavel){
-  const form=editavel?doc.getForm():null;let n=0;
-  return {
-    texto(pg,t,x,y,w,size,opt={}){t=safe(font,String(t||''));if(!t&&!editavel)return;
-      if(!t)return; // campo vazio não vira campo
-      const s=opt.fixo?size:fit(font,t,size,w);
-      if(!editavel){pg.drawText(t,{x,y,size:s,font:opt.font||font,color:ink});return;}
-      const f=form.createTextField('c'+(++n));f.setText(t);
-      f.addToPage(pg,{x:x-1,y:y-s*0.3,width:w+2,height:s*1.35,borderWidth:0,borderColor:undefined,backgroundColor:undefined,textColor:ink,font:opt.font||font});
-      f.setFontSize(s);
-    },
-    bloco(pg,t,x,yTopo,w,h,s){ // texto de várias linhas (anamnese)
-      const lines=wrap(font,t,s,w);
-      if(!editavel){let y=yTopo-s;lines.forEach(l=>{pg.drawText(l,{x,y,size:s,font,color:ink});y-=s*1.15;});return;}
-      const f=form.createTextField('c'+(++n));f.enableMultiline();f.setText(t);
-      f.addToPage(pg,{x:x-2,y:yTopo-h-2,width:w+6,height:h+3,borderWidth:0,borderColor:undefined,backgroundColor:undefined,textColor:ink,font});f.setFontSize(s);
-    },
-    fim(){if(editavel)form.updateFieldAppearances(font);}
-  };
-}
-
-// Checklist de documentos (lê o quadro "Documentos e exames exigidos" como está na tela)
-function dadosChecklist(){
-  const box=document.getElementById('docsLista');const secoes=[];let aviso='';
-  [...box.children].forEach(el=>{
-    if(el.tagName==='H4')secoes.push({titulo:el.textContent,itens:[]});
-    else if(el.tagName==='UL'&&secoes.length)[...el.children].forEach(li=>secoes[secoes.length-1].itens.push(li.firstChild?li.firstChild.textContent:li.textContent));
-    else if(el.tagName==='P'&&/DPOC/.test(el.textContent))aviso=el.textContent;});
-  const tipo=(F.querySelector('[name=tiposol]:checked')||{}).value||'nova';
-  const nomeTipo={nova:'Solicitação inicial',adequacao:'Adequação de solicitação',renovacao:'Renovação de solicitação'}[tipo];
-  return {secoes,aviso,nomeTipo};
-}
-async function paginaChecklist(doc,font,bold){
-  const {rgb}=PDFLib;const {secoes,aviso,nomeTipo}=dadosChecklist();
-  if(!secoes.length)throw new Error('Escolha o medicamento para montar o checklist.');
-  const W=595.28,H=841.89,M=50;let pg=doc.addPage([W,H]);let y=H-M;
-  const linha=(t,size,f=font,x=M,cor=rgb(0,0,0))=>{for(const l of wrap(f,safe(f,t),size,W-M-x)){if(y<M+30){pg=doc.addPage([W,H]);y=H-M;}pg.drawText(l,{x,y,size,font:f,color:cor});y-=size*1.35;}};
-  linha('DOCUMENTOS NECESSÁRIOS — CEAF / SESA-PR',14,bold);y-=2;
-  linha('Tipo: '+nomeTipo,12,bold,M,rgb(.04,.42,.8));y-=4;
-  const dataBR=(()=>{const d=val('data');if(!d)return '';const [Y,Mo,D]=d.split('-');return `${D}/${Mo}/${Y}`;})();
-  [['Paciente',val('nome')],['CNS',val('cnspac')],['Medicamento(s)',[1,2,3,4,5,6].map(i=>val('med'+i)).filter(Boolean).join('; ')],['CID-10',(val('cid').toUpperCase()+(val('diag')?' — '+val('diag'):''))],['Médico',val('medico')],['Data',dataBR]]
-    .forEach(([k,v])=>{if(v)linha(k+': '+v,10);});
-  y-=6;
-  if(aviso){linha(aviso,10,bold,M,rgb(.6,.35,0));y-=4;}
-  secoes.forEach(sec=>{y-=4;linha(sec.titulo,11,bold);
-    sec.itens.forEach(it=>{const ls=wrap(font,safe(font,it),10,W-2*M-18);
-      if(y-ls.length*13.5<M+30){pg=doc.addPage([W,H]);y=H-M;}
-      if(!/^Nada específico/.test(it))pg.drawRectangle({x:M+2,y:y-1.5,width:9,height:9,borderWidth:.8,borderColor:rgb(0,0,0)});
-      ls.forEach(l=>{pg.drawText(l,{x:M+18,y,size:10,font});y-=13.5;});y-=2;});});
-  y-=8;linha('Fonte: consulta de medicamentos da SESA-PR'+(window.SESA&&SESA.data?' ('+SESA.data+')':'')+'. Conferir exigências atualizadas no site da SESA-PR.',8,font,M,rgb(.35,.35,.35));
-}
-
-async function gerar(opts={}){
-  const {PDFDocument,StandardFonts,rgb,PDFName}=PDFLib;
-  const editavel=document.getElementById('editavel').checked;
-  if(opts.soChecklist){const doc=await PDFDocument.create();const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
-    await paginaChecklist(doc,font,bold);return await doc.save();}
-  const P=modo()==='prsdor';
-  const doc=await PDFDocument.load(await base(P?'lme-prsdor.pdf':'lme-2026.pdf'));
-  const pg=doc.getPage(0);
-  // remove campos interativos do formulário original (botões, menus) — o layout impresso está no conteúdo da página
-  pg.node.delete(PDFName.of('Annots')); if(doc.catalog.has(PDFName.of('AcroForm')))doc.catalog.delete(PDFName.of('AcroForm'));
-  const font=await doc.embedFont(StandardFonts.Helvetica), bold=await doc.embedFont(StandardFonts.HelveticaBold);
-  const ink=rgb(0,0,.35);const E=escritor(doc,font,ink,editavel);
-  const txt=(t,x,y,w,size=10,f=font)=>E.texto(pg,t,x,y,w,size,{font:f});
-  const mark=(grp,v)=>{const p=RADIO[grp][v];if(!p)return;E.texto(pg,'X',p[0]+.6,p[1]+1.2,8,8.5,{font:bold,fixo:1});};
-
-  if(P){
-  // ---- LME do Programa Paraná Sem Dor (coordenadas medidas no modelo SESA-PR, Carta 612x792) ----
-  const X=(x,y,sz=8.5)=>E.texto(pg,'X',x,y,8,sz,{font:bold,fixo:1});
-  txt(val('cnes'),66,629,125,11);
-  txt(val('estab'),198,629,264);
-  txt(val('nome'),64,607,398,11);
-  txt(val('nomesocial'),64,585,398);
-  txt(val('mae'),64,562,398,11);
-  txt(val('peso'),480,583,52);
-  txt(val('altura'),480,559,52);
-  const PROWS=[276.5,294.2,311,327.9,345.5,363.8],PCOLS=[373.9,402.2,434.2,464.8,494.2,523.0],PCOLW=[28.3,32,30.6,29.4,28.8,31];
-  for(let i=1;i<=6;i++){const y=792-PROWS[i-1];
-    txt(val('med'+i),83,y,288,9);
-    for(let m=1;m<=6;m++){const q=val(`q${i}_${m}`);if(q){const s=fit(font,q,9,PCOLW[m-1]-3);const w=font.widthOfTextAtSize(q,s);E.texto(pg,q,PCOLS[m-1]+(PCOLW[m-1]-w)/2,y,w+1,s,{fixo:1});}}}
-  if(val('pcid')==='R52.1')X(66.6,399.5);
-  if(val('pcid')==='R52.2')X(95.4,399.5);
-  [[234,24],[261,20],[283,20],[306,20]].forEach(([x,w],k)=>txt(val('cidsec'+(k+1)).toUpperCase(),x,400,w,8.5));
-  if(val('dor30')==='sim')X(191.3,367,7);
-  if(val('dor30')==='nao')X(218.3,367,7);
-  const eva=+val('eva');if(eva>=1&&eva<=10)X(241.3+(eva-1)*16,356,7);
-  if(val('refrat')==='nao')X(306.3,345,7);
-  if(val('refrat')==='sim')X(336.8,345,7);
-  txt(val('refratquais'),110,336.5,222,9);
-  // centros dos quadradinhos medidos no modelo (x, y a partir do topo); o X (Helvetica-Bold 8,5) é centralizado neles
-  const C=(cx,cy)=>[cx-2.83,792-cy-3.05];
-  const XP={trat:{0:C(72.5,482.7),1:C(112.2,482.8)},incapaz:{0:C(73.2,537.6),1:C(108.6,537.2)},
-    por:{0:C(245.0,634.5),1:C(290.5,634.3),2:C(362.4,634.2),3:C(485.4,634.0),4:C(72.0,647.7)},
-    raca:{0:C(71.5,676.6),1:C(121.6,679.1),2:C(71.6,688.3),3:C(121.7,690.7),4:C(71.7,702.5)},doctipo:{0:C(71.6,727.0),1:C(112.2,726.8)}};
-  const xm=(g)=>{const v=val(g);if(v!==''&&XP[g][v])X(...XP[g][v]);};
-  xm('trat');txt(val('tratdesc'),165,306,385,9);
-  xm('incapaz');txt(val('resp'),322,251,224,9);
-  txt(val('medico'),63,208,328,11);
-  txt(val('cnsmed'),63,182,230,11);
-  const d=val('data'); if(d){const [Y,M,D]=d.split('-');txt(`${D}/${M}/${Y}`,306,182,85,11);}
-  xm('por');txt(val('outronome'),152,143,200,9);txt(val('outrocpf'),390,143,160,9);
-  xm('raca');txt(val('etnia'),212,100,150,9);
-  txt(val('tel1'),388,109,160);txt(val('tel2'),388,92,160);
-  xm('doctipo');txt(val('docnum'),155,62,210);
-  txt(val('email'),63,40,310);
-  }else{
-  txt(val('cnes'),42,649,160,11);
-  txt(val('estab'),210,649,343);
-  txt(val('nome'),40,621,424,11);
-  txt(val('peso'),483,620,52);
-  txt(val('mae'),42,595,421,11);
-  txt(val('altura'),484,594,52);
-  for(let i=1;i<=6;i++){
-    const y=ROWY[i-1]+5;
-    txt(val('med'+i),60,y,306,9);
-    for(let m=1;m<=6;m++){const q=val(`q${i}_${m}`);if(q){const s=fit(font,q,9,COLW[m-1]-3);const w=font.widthOfTextAtSize(q,s);E.texto(pg,q,COLS[m-1]+(COLW[m-1]-w)/2,y,w+1,s,{fixo:1});}}
-  }
-  txt(val('cid').toUpperCase(),42,424,58,11,bold);
-  txt(val('diag'),108,424,450);
-  // anamnese com quebra de linha e redução de fonte
-  const an=safe(font,val('anamnese')); if(an){
-    const W=520,H=46; let s=9;
-    for(;s>=5;s-=.25){if(wrap(font,an,s,W).length*s*1.15<=H)break;}
-    E.bloco(pg,an,40,402,W,H,s);
-  }
-  if(val('trat')!=='')mark('trat',val('trat'));
-  txt(val('tratdesc'),146,326,410,9);
-  if(val('incapaz')!=='')mark('incapaz',val('incapaz'));
-  txt(val('resp'),314,268,244,9);
-  txt(val('medico'),39,220,348,11);
-  txt(val('cnsmed'),39,191,248,11);
-  var d=val('data'); if(d){const [Y,M,D]=d.split('-');txt(`${D}/${M}/${Y}`,297,191,75,11);}
-  if(val('por')!=='')mark('por',val('por'));
-  txt(val('outronome'),134,152,222,9);
-  txt(val('outrocpf'),380,150,184,9);
-  if(val('raca')!=='')mark('raca',val('raca'));
-  txt(val('etnia'),198,108,170,9);
-  txt(val('tel1'),384,115,174);
-  txt(val('tel2'),384,95,174);
-  if(val('doctipo')!=='')mark('doctipo',val('doctipo'));
-  txt(val('docnum'),180,64,190);
-  txt(val('email'),42,41,330);
-  }
-  // ---- TERs marcados, depois do LME ----
-  const d2=val('data');const dataBR=d2?(()=>{const [Y,M,D]=d2.split('-');return `${D}/${M}/${Y}`;})():'';
-  const incapaz=val('incapaz')==='1';
-  const vTer={autoriza_nao:'X',paciente_eu:val('nome'),medico_linha:val('medico'),local:val('cidade').toUpperCase(),data:dataBR,nome:val('nome'),cns:val('cnspac'),
-    responsavel:incapaz?val('resp'):'',medico:val('medico'),crm:val('crm'),uf:val('ufcrm').toUpperCase(),data_medico:dataBR};
-  for(const k of tersMarcados()){
-    const g=TERS[k];const r=await fetch('ter/'+g.arquivo);if(!r.ok)throw new Error('Não foi possível carregar '+g.titulo);
-    const src=await PDFDocument.load(await r.arrayBuffer());
-    const pgs=await doc.copyPages(src,src.getPageIndices());pgs.forEach(p=>doc.addPage(p));
-    // TER do Paraná Sem Dor: marca o(s) medicamento(s) escolhido(s) em "( ) codeína ( ) morfina ( ) metadona ( ) gabapentina"
-    const meds=[1,2,3,4,5,6].map(i=>semAc(val('med'+i)).replace(/^prsdor\s+/,''));
-    PRSDOR_MEDS.forEach(m=>{if(meds.some(x=>x.startsWith(m)))vTer['chk_'+m]='X';});
-    Object.entries(g.campos).forEach(([f,c])=>E.texto(pgs[c.p],f==='local'&&g.localData?[vTer.local,vTer.data].filter(Boolean).join(', '):vTer[f],c.x,c.y,c.w,c.s));
-  }
-  if(document.getElementById('chkNoPdf').checked)await paginaChecklist(doc,font,bold);
-  E.fim();
-  return await doc.save();
-}
-
-// Nome padronizado: "LME - Medicamento - Paciente - DD-MM-AAAA.pdf"
-function nomeArquivo(prefixo){
-  // sem acentos: alguns navegadores descartam o nome do arquivo quando ele tem acento
-  const limpa=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim();
-  const med=limpa((val('med1')||'').split('(')[0])||'medicamento';
-  const d=val('data');const dt=d?d.split('-').reverse().join('-'):'';
-  return [prefixo,med,limpa(val('nome'))||'paciente',dt].filter(Boolean).join(' - ')+'.pdf';
-}
-
+// ---- geração do PDF: junta os dados do formulário e usa o núcleo (nucleo.js) ----
+function dadosChecklist(){return checklistDe(nomesMeds(),$('cid').value,(F.querySelector('[name=tiposol]:checked')||{}).value||'nova');}
+function coletar(){const D={};[...F.elements].forEach(e=>{if(e.name&&!(e.name in D))D[e.name]=val(e.name);});
+  D.modelo=modo();D.ters=tersMarcados();D.editavel=document.getElementById('editavel').checked;
+  D.incluirChecklist=document.getElementById('chkNoPdf').checked;D.checklist=dadosChecklist();return D;}
+function gerar(opts={}){return gerarPDF(coletar(),opts);}
+function nomeArquivo(prefixo){return nomeArquivoDe(coletar(),prefixo);}
 const msg=document.getElementById('msg');
 async function run(download,opts={}){
   const falta=opts.soChecklist?[]:validar(); msg.textContent=falta.length?'Atenção — campos obrigatórios vazios: '+falta.join(', '):'';

@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app (Chrome) e abrir sem internet.
 // Estratégia "rede primeiro": sempre busca a versão mais nova; se estiver offline, usa a cópia guardada.
-const CACHE = 'lme-cache-v4';
-const ESSENCIAIS = ['./', 'index.html', 'meds.js', 'cids.js', 'sesa.js', 'ter/ters.js', 'lme-2026.pdf', 'lme-prsdor.pdf', 'manifest.webmanifest',
+const CACHE = 'lme-cache-v5';
+const ESSENCIAIS = ['./', 'index.html', 'meds.js', 'cids.js', 'sesa.js', 'ter/ters.js', 'nucleo.js', 'novo/', 'novo/index.html', 'lme-2026.pdf', 'lme-prsdor.pdf', 'manifest.webmanifest',
   'icons/icon-192.png', 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js',
   'ter/dislipidemia.pdf', 'ter/dm2.pdf', 'ter/ic.pdf', 'ter/drc.pdf', 'ter/clopidogrel.pdf', 'ter/asma.pdf', 'ter/prsdor.pdf'];
 self.addEventListener('install', e => {
