@@ -13,3 +13,5 @@
    arquivo) no celular/Chrome; onde não houver, oferecer baixar + atalhos (WhatsApp Web, e-mail).
 7. **Quantidade do 1º mês copia sozinha para os outros 5 meses** (sem precisar do botão "="). Os outros meses continuam
    editáveis; se o usuário mudar um deles, o 1º mês não sobrescreve mais aquele campo.
+8. **Pré-visualização sem como fechar**: depois de clicar em "Pré-visualizar", a janela do PDF fica aberta. Colocar botão
+   "Fechar pré-visualização" (e recolher também ao clicar de novo em Pré-visualizar / Novo paciente).
