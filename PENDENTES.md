@@ -9,3 +9,5 @@
 4. **Cidade em maiúsculas no TER**: "Guaíra - PR" deve sair como "GUAÍRA - PR" no campo Local (todos os TERs).
 5. **"Autorizo o Ministério da Saúde... ( ) Sim ( ) Não"**: marcar sempre o **Não**, em todos os TERs que tiverem essa
    opção (alguns, como insuficiência cardíaca e DRC, não têm o Sim/Não — conferir um por um).
+6. **Botão Compartilhar** o PDF gerado (WhatsApp, e-mail etc.): usar o compartilhamento do sistema (Web Share API com
+   arquivo) no celular/Chrome; onde não houver, oferecer baixar + atalhos (WhatsApp Web, e-mail).
