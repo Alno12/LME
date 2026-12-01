@@ -11,3 +11,5 @@
    opção (alguns, como insuficiência cardíaca e DRC, não têm o Sim/Não — conferir um por um).
 6. **Botão Compartilhar** o PDF gerado (WhatsApp, e-mail etc.): usar o compartilhamento do sistema (Web Share API com
    arquivo) no celular/Chrome; onde não houver, oferecer baixar + atalhos (WhatsApp Web, e-mail).
+7. **Quantidade do 1º mês copia sozinha para os outros 5 meses** (sem precisar do botão "="). Os outros meses continuam
+   editáveis; se o usuário mudar um deles, o 1º mês não sobrescreve mais aquele campo.
