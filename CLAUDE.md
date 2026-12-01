@@ -23,6 +23,7 @@
 ## Preferências do usuário
 - Telefone do paciente não é preenchido automaticamente.
 - Campo 13 (capaz/incapaz) nunca vem pré-marcado.
+- Médico, CRM e estabelecimento NUNCA vêm do prontuário colado: só do card "Médico e estabelecimento".
 - Dados da SESA-PR (`sesa.js`): consultar o serviço com pausa longa entre buscas (≥ 60 s); ele bloqueia excesso de pedidos.
 
 ## Versões arquivadas e app instalável

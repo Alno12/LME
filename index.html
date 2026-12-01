@@ -301,10 +301,7 @@ document.getElementById('btnCola').onclick=()=>{
   if(num(d.peso)>0){$('peso').value=String(Math.round(num(d.peso)*10)/10).replace('.',',');ok.push('peso');}
   if(num(d.alt)>0){const a=num(d.alt);$('altura').value=String(Math.round(a<3?a*100:a));ok.push('altura');}
   if(d.cns.length===15){$('cnspac').value=d.cns;ok.push('CNS do paciente');}
-  if(d.crm&&!$('crm').value){$('crm').value=d.crm;$('ufcrm').value=d.crmUf;$('crm').dispatchEvent(new Event('input',{bubbles:true}));}
-  if(d.medico){const p=acharPreset(MEDICOS,d.medico);if(p){aplicar('med',p);ok.push('médico + CNS');}else if(!$('medico').value.trim()){$('medico').value=titulo(d.medico);ok.push('médico');}}
-  if(d.profissional)ok.push('(último atendimento foi de '+titulo(d.profissional)+(d.conselho?' — '+d.conselho:'')+': médico não alterado)');
-  if(d.unidade){const p=acharPreset(UNIDADES,d.unidade);if(p)aplicar('uni',p);else $('estab').value=d.unidade;ok.push(p?'estabelecimento + CNES':'estabelecimento');}
+  // médico, CRM e estabelecimento NUNCA vêm do prontuário: valem só os escolhidos no card "Médico e estabelecimento"
   // data da solicitação: fica a de hoje (não usa a data da consulta do prontuário)
   F.querySelectorAll('[data-keep]').forEach(x=>x.dispatchEvent(new Event('input',{bubbles:true})));
   // anamnese fica em branco: escrita pelo médico
@@ -337,7 +334,7 @@ const HISTORICO=[
   {v:'1.13.0',data:'--/--/----',hora:'--:--',novidades:[
     'Novo: "modo novo" (beta) em 3 passos, com prévia ao vivo do LME e painel do que falta. Abra pelo link "✨ Experimentar o modo novo" no topo; o modo clássico continua igual.',
     'Os dois modos usam o mesmo núcleo: mesmo PDF, mesmos TERs, mesmos dados do médico e frases salvas.',
-    'Correção: ao colar o prontuário, o médico só é trocado se o último atendimento foi de um médico cadastrado (CRM). Se foi de enfermagem ou outro profissional, o médico escolhido fica como está.',
+    'Correção: ao colar o prontuário, médico, CRM e estabelecimento não vêm mais do prontuário (antes podia vir o nome do último profissional que atendeu, por exemplo da enfermagem). Valem só os escolhidos no card "Médico e estabelecimento".',
     'A versão 1.12.0 fica guardada em /v1.12.0/.']},
   {v:'1.12.0',data:'30/11/2026',hora:'23:22',novidades:[
     'Botão "Outro medicamento (mesmo paciente)": mantém médico, paciente, campo 13, campos 18–22 e exames; limpa medicamentos, CID, tratamento prévio e TER. Na anamnese fica a 1ª linha (perfil) e a linha dos exames.',
