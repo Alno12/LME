@@ -176,7 +176,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
    <div class="grid g4">
     <div class="span2"><label class="l">3 · Nome completo *</label><input name="nome"></div>
     <div><label class="l">Sexo</label><span class="seg" data-seg="sexo"><button type="button" data-v="F">♀ Fem.</button><button type="button" data-v="M">♂ Masc.</button></span></div>
-    <div><label class="l">Idade</label><input name="idade" inputmode="numeric" maxlength="3"></div>
+    <div><label class="l">Idade · nascimento</label><div style="display:flex;gap:6px"><input name="idade" inputmode="numeric" maxlength="3" style="max-width:70px"><input name="nasc" placeholder="dd/mm/aaaa" maxlength="10"></div></div>
     <div class="span2"><label class="l">4 · Nome da mãe *</label><input name="mae"></div>
     <div><label class="l">5 · Peso (kg) *</label><input name="peso" inputmode="decimal" maxlength="6"></div>
     <div><label class="l">6 · Altura (cm) *</label><input name="altura" inputmode="numeric" maxlength="3"></div>
@@ -252,6 +252,20 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
    <div style="margin-top:10px"><label class="l">11 · Anamnese *</label><textarea name="anamnese" rows="4"></textarea></div>
    <div class="cont"><span class="hint">12 · Tratamento prévio * <span class="seg" data-seg="trat" style="vertical-align:middle"><button type="button" data-v="0">Não</button><button type="button" data-v="1">Sim</button></span></span><span class="hint" id="cntAn"></span></div>
    <div id="boxTrat" style="display:none;margin-top:8px"><input name="tratdesc" placeholder="Relatar tratamento prévio/atual"></div>
+  </div>
+  <div class="card" id="relCard" style="display:none">
+   <h3>Relatório específico DM2 — dapagliflozina <small>— sai junto no PDF, já preenchido</small></h3>
+   <label class="opt on" style="margin-bottom:8px"><input type="checkbox" name="rel_incluir" checked><span><b>Incluir o relatório no PDF</b><div class="hint">paciente, nascimento, CID, exames (glicemia, HbA1c, TFG), justificativa = anamnese, médico</div></span></label>
+   <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" name="rel_decl" checked style="width:auto;min-height:0"> Declaro diagnóstico de DM2 (afastados DM1 e pré-diabetes)</label>
+   <div class="grid g2" style="margin-top:10px">
+    <div><label class="l">Doença cardiovascular estabelecida (anexar comprovantes)</label><div id="relDcv" style="display:flex;flex-direction:column;gap:3px;font-size:13px"></div></div>
+    <div><label class="l">…ou idade (H &gt; 55 / M &gt; 60) com fator de risco <span id="relIdade"></span></label>
+     <div style="display:flex;flex-direction:column;gap:3px;font-size:13px"><label><input type="checkbox" name="rel_has" style="width:auto;min-height:0"> Hipertensão arterial</label><label><input type="checkbox" name="rel_dlp" style="width:auto;min-height:0"> Dislipidemia</label><label><input type="checkbox" name="rel_tab" style="width:auto;min-height:0"> Tabagismo</label></div>
+     <label class="l" style="margin-top:10px">Metformina + sulfonilureia sem meta (HbA1c &gt; 7,5%)?</label><span class="seg" data-seg="rel_metsu"><button type="button" data-v="sim">Sim</button><button type="button" data-v="nao">Não</button></span>
+     <label class="l" style="margin-top:10px">Já em uso de dapagliflozina?</label><span class="seg" data-seg="rel_emuso"><button type="button" data-v="sim">Sim</button><button type="button" data-v="nao">Não</button></span>
+    </div>
+   </div>
+   <div class="hint" style="margin-top:8px">As caixinhas vêm sugeridas pela anamnese — confira.</div>
   </div>
   <div class="card so-prsdor">
    <h3>Tratamento prévio</h3>
@@ -333,11 +347,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 // =====================================================================================
 const F=document.getElementById('f'),$=n=>F.elements[n],el=id=>document.getElementById(id);
 let tPrev=0,urlPrev='';
+const LABS=[['lab_ct','CT',''],['lab_hdl','HDL',''],['lab_ldl','LDL',''],['lab_trig','TRIG',''],['lab_hba1c','HbA1c','%'],['lab_glic','Glicemia jejum',''],['lab_creat','Creatinina',''],['lab_tfg','TFG',' mL/min/1,73m²']];
 const st={passo:1,modelo:'ceaf',seg:{},meds:[],cidCeaf:{cid:'',diag:''},terOff:new Set(),jaPerguntado:new Set()};
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
 
 // ---------- segmentados (podem ser desmarcados clicando de novo) ----------
-const SEG_DESMARCA=['sexo','doctipo','incapaz','por','raca','pcid','dor30','refrat','eva','trat'];
+const SEG_DESMARCA=['sexo','doctipo','incapaz','por','raca','pcid','dor30','refrat','eva','trat','rel_metsu','rel_emuso'];
 function segVal(nome){return st.seg[nome]||'';}
 function setSeg(nome,v,silencioso){st.seg[nome]=v||'';document.querySelectorAll(`[data-seg="${nome}"] button`).forEach(b=>b.classList.toggle('on',b.dataset.v===st.seg[nome]));if(!silencioso)aoMudar(nome);}
 el('segEva').append(...Array.from({length:10},(_,i)=>{const b=document.createElement('button');b.type='button';b.dataset.v=String(i+1);b.textContent=String(i+1);return b;}));
@@ -390,7 +405,7 @@ function preencherDoProntuario(t){
   if(d.cpf.length===11){setSeg('doctipo','0',true);$('docnum').value=d.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');ok.push('CPF');}
   else if(d.cns.length===15){setSeg('doctipo','1',true);$('docnum').value=d.cns;ok.push('CNS');}
   if(d.cns.length===15){$('cnspac').value=d.cns;}
-  if(d.sexo)setSeg('sexo',/FEM/.test(d.sexo)?'F':'M',true);if(d.idade)$('idade').value=d.idade;
+  if(d.sexo)setSeg('sexo',/FEM/.test(d.sexo)?'F':'M',true);if(d.idade)$('idade').value=d.idade;if(d.nasc)$('nasc').value=d.nasc;
   const num=s=>parseFloat(String(s||'').replace(',','.'));
   if(num(d.peso)>0){$('peso').value=String(Math.round(num(d.peso)*10)/10).replace('.',',');ok.push('peso');}
   if(num(d.alt)>0){const a=num(d.alt);$('altura').value=String(Math.round(a<3?a*100:a));ok.push('altura');}
@@ -486,7 +501,6 @@ function montarFrases(){const box=el('frases');box.textContent='';
     if(fr.user){const x=document.createElement('span');x.className='x';x.textContent='×';x.onclick=e=>{e.stopPropagation();LS.set('lme-frases',frasesUsuario().filter(t=>t!==fr.m));montarFrases();};b.append(x);}
     b.onclick=()=>alternar(fr);box.append(b);});}
 el('addFrase').onclick=()=>{const t=el('novaFrase').value.trim();if(!t)return;const l=frasesUsuario();if(!l.includes(t))l.push(t);LS.set('lme-frases',l);el('novaFrase').value='';montarFrases();};
-const LABS=[['lab_ct','CT',''],['lab_hdl','HDL',''],['lab_ldl','LDL',''],['lab_trig','TRIG',''],['lab_hba1c','HbA1c','%'],['lab_glic','Glicemia jejum',''],['lab_creat','Creatinina',''],['lab_tfg','TFG',' mL/min/1,73m²']];
 const ehLinhaExame=l=>{const t=l.trim().toLowerCase();return /^exames (de|em) /.test(t)||LABS.some(([,rot])=>t.startsWith(rot.toLowerCase()+' ='));};
 function syncLabs(){const ldl=el('lab_ldl');
   if(!ldl.dataset.manual){const v=friedewald(numBR(el('lab_ct').value),numBR(el('lab_hdl').value),numBR(el('lab_trig').value));ldl.value=v==null?'':String(v);}
@@ -498,6 +512,15 @@ function syncLabs(){const ldl=el('lab_ldl');
 LABS.forEach(([id])=>{if(id!=='lab_tfg')el(id).addEventListener('input',()=>{if(id==='lab_ldl'){if(el(id).value.trim())el(id).dataset.manual='1';else delete el(id).dataset.manual;}syncLabs();atualizar();});});
 el('lab_data').addEventListener('input',()=>{syncLabs();atualizar();});
 
+// ---------- relatório específico DM2 (dapagliflozina) ----------
+REL_DM2_DCV.forEach((t,i)=>{const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.name='rel_dcv'+(i+1);c.style.cssText='width:auto;min-height:0';l.append(c,document.createTextNode(' '+t));el('relDcv').append(l);});
+const relTocado=new Set();['input','change','click'].forEach(ev=>F.addEventListener(ev,e=>{if(/^rel_/.test(e.target.name||''))relTocado.add(e.target.name);},true));
+document.addEventListener('click',e=>{const b=e.target.closest('[data-seg^="rel_"] button');if(b)relTocado.add(b.parentElement.dataset.seg);},true);
+function atualizarRel(){const ap=relatoriosDe(st.meds.map(m=>m.nome),$('cid').value,st.modelo).includes('dm2');el('relCard').style.display=ap?'':'none';if(!ap)return;
+  const sg=sugestoesRelDM2($('anamnese').value);
+  [['rel_has',sg.has],['rel_dlp',sg.dlp],['rel_tab',sg.tab]].concat(sg.dcv.map((v,i)=>['rel_dcv'+(i+1),v])).forEach(([n,v])=>{if(!relTocado.has(n))$(n).checked=v;});
+  if(!relTocado.has('rel_emuso'))setSeg('rel_emuso',segVal('tiposol')==='renovacao'?'sim':'nao',true);
+  const id=+($('idade').value||0),sx=segVal('sexo');el('relIdade').textContent=id&&sx?`— ${sx==='F'?'mulher':'homem'}, ${id} anos: ${(sx==='F'?id>60:id>55)?'✓ atende':'não atende'}`:'';}
 // ---------- reações a mudanças ----------
 function aoMudar(nome){if(nome==='incapaz')el('boxResp').style.display=segVal('incapaz')==='1'?'':'none';
   if(nome==='trat')el('boxTrat').style.display=segVal('trat')==='1'?'':'none';
@@ -510,11 +533,13 @@ F.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&
 document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();st.passo<3?irPara(st.passo+1):baixar();}if(e.altKey&&(e.key==='m'||e.key==='M')){e.preventDefault();outroMedicamento();}});
 
 // ---------- dados para o núcleo (mesmos nomes de campos do modo clássico) ----------
-function coletar(){const D={};[...F.elements].forEach(x=>{if(x.name&&!(x.name in D))D[x.name]=x.value.trim();});
-  ['doctipo','incapaz','por','raca','pcid','dor30','refrat','eva','trat'].forEach(k=>D[k]=segVal(k));
+function coletar(){const D={};[...F.elements].forEach(x=>{if(x.name&&!(x.name in D))D[x.name]=x.type==='checkbox'?(x.checked?'1':''):x.value.trim();});
+  ['doctipo','incapaz','por','raca','pcid','dor30','refrat','eva','trat','rel_metsu','rel_emuso'].forEach(k=>D[k]=segVal(k));D.sexo=segVal('sexo');
+  LABS.forEach(([id])=>D[id]=el(id).value.trim());D.lab_data=el('lab_data').value.trim();
   D.data=$('data').value;Object.assign(D,{cnes:med.cnes||'',estab:med.estab||'',medico:med.medico||'',cnsmed:med.cnsmed||'',crm:med.crm||'',ufcrm:med.ufcrm||'',cidade:med.cidade||''});
   st.meds.forEach((m,i)=>{D['med'+(i+1)]=m.nome;m.q.forEach((q,k)=>D[`q${i+1}_${k+1}`]=q);});
   const nomes=st.meds.map(m=>m.nome);D.modelo=st.modelo;D.ters=tersDe(nomes,D.cid,st.modelo).filter(k=>!st.terOff.has(k));
+  D.relatorios=D.rel_incluir?relatoriosDe(nomes,D.cid,st.modelo):[];
   D.editavel=(()=>{try{return localStorage.getItem('lme-editavel')!=='0';}catch(e){return true;}})();D.incluirChecklist=!!st.incluirChecklist;D.checklist=checklistDe(nomes,D.cid,segVal('tiposol')||'nova');return D;}
 function pendencias(D){const P=st.modelo==='prsdor';const L=[];
   const ok=(c,t,passo,campo)=>L.push({ok:!!c,t,passo,campo});
@@ -532,11 +557,11 @@ function pintarStatus(D){const L=pendencias(D);const n=L.filter(x=>x.ok).length;
   // destaca em amarelo os campos que faltam
   ['nome','mae','peso','altura'].forEach(k=>$(k).classList.toggle('falta',!D[k]));el('segIncapaz').classList.toggle('falta',!D.incapaz);
   const c=($('anamnese').value||'').length;el('cntAn').textContent=c?c+' caracteres · '+(c<=700?'cabe bem no campo ✓':c<=1100?'fonte será reduzida':'muito longo para o campo'):'';}
-function atualizar(){const D=coletar();pintarStatus(D);if(st.passo===2){pintarCids();}clearTimeout(tPrev);tPrev=setTimeout(()=>atualizarPrevia(),700);}
+function atualizar(){atualizarRel();const D=coletar();pintarStatus(D);if(st.passo===2){pintarCids();}clearTimeout(tPrev);tPrev=setTimeout(()=>atualizarPrevia(),700);}
 async function atualizarPrevia(forcar){const D=coletar();if(!D.nome&&!D.med1){el('pv').style.display='none';el('pvVazio').style.display='';return;}
   const dir=el('direita');if(!forcar&&getComputedStyle(dir).display==='none')return;
   try{const bytes=await gerarPDF(D);await desenharPaginas(bytes);el('pv').style.display='flex';el('pvVazio').style.display='none';
-    el('pvInfo').textContent=(D.ters.length?'LME + '+D.ters.length+' TER':'LME')+(D.incluirChecklist?' + checklist':'');}catch(e){el('pvInfo').textContent='prévia: '+e.message;}}
+    el('pvInfo').textContent=(D.ters.length?'LME + '+D.ters.length+' TER':'LME')+(D.relatorios.length?' + relatório':'')+(D.incluirChecklist?' + checklist':'');}catch(e){el('pvInfo').textContent='prévia: '+e.message;}}
 
 // desenha as páginas do PDF com o pdf.js (a prévia não depende do leitor de PDF do navegador)
 let geracaoPrev=0;
@@ -561,6 +586,7 @@ function pintarRevisao(){const D=coletar();const nomes=st.meds.map(m=>m.nome);
   const todosTers=tersDe(nomes,D.cid,st.modelo);
   todosTers.forEach(k=>opt(!st.terOff.has(k),TERS[k].titulo,'TER preenchido, "Não" marcado na autorização',v=>{v?st.terOff.delete(k):st.terOff.add(k);}));
   if(!todosTers.length){const p=document.createElement('div');p.className='hint';p.textContent='Nenhum TER disponível para este medicamento.';op.append(p);}
+  if(relatoriosDe(nomes,D.cid,st.modelo).length)opt($('rel_incluir').checked,'Relatório específico DM2','paciente, critérios, exames e justificativa',v=>{$('rel_incluir').checked=v;});
   opt(localStorage.getItem('lme-editavel')!=='0','PDF editável','corrigir no Chrome/Acrobat',v=>{try{localStorage.setItem('lme-editavel',v?'1':'0');}catch(e){}});
   opt(!!st.incluirChecklist,'Checklist junto','1 folha a mais com os documentos',v=>st.incluirChecklist=v);
   // documentos
@@ -588,9 +614,9 @@ function dataHoje(){$('data').valueAsDate=new Date(Date.now()-new Date().getTime
 function outroMedicamento(){st.meds=[];['cid','diag','cidsec1','cidsec2','cidsec3','cidsec4','refratquais','tratdesc','tratdesc2'].forEach(n=>{if($(n))$(n).value='';});
   ['pcid','dor30','eva','refrat','trat'].forEach(k=>setSeg(k,'',true));setSeg('tiposol','nova',true);st.terOff.clear();st.jaPerguntado.clear();
   const ls=$('anamnese').value.split('\n');const pri=ls[0]&&!ehLinhaExame(ls[0])?ls[0]:'';$('anamnese').value=[pri,...ls.filter(ehLinhaExame)].filter(Boolean).join('\n');
-  trocarModelo('ceaf');pintarMeds();montarFrases();avisar('');irPara(2);}
+  relTocado.clear();trocarModelo('ceaf');pintarMeds();montarFrases();avisar('');irPara(2);}
 function proximoPaciente(){if(!confirm('Limpar os dados do paciente? (o médico continua salvo)'))return;
-  [...F.elements].forEach(x=>{if(x.name&&x.name!=='data'&&(x.tagName==='INPUT'||x.tagName==='TEXTAREA'))x.value='';});
+  [...F.elements].forEach(x=>{if(!x.name||x.name==='data')return;if(x.type==='checkbox')x.checked=x.defaultChecked;else if(x.tagName==='INPUT'||x.tagName==='TEXTAREA')x.value='';});relTocado.clear();
   LABS.forEach(([id])=>{el(id).value='';delete el(id).dataset.manual;});el('lab_data').value='';
   Object.keys(st.seg).forEach(k=>setSeg(k,'',true));setSeg('tiposol','nova',true);st.meds=[];st.terOff.clear();st.jaPerguntado.clear();st.incluirChecklist=false;
   el('lido').classList.remove('on');dataHoje();trocarModelo('ceaf');pintarMeds();montarFrases();avisar('');aoMudar('incapaz');aoMudar('trat');irPara(1);}

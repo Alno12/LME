@@ -26,7 +26,7 @@ function parseCadastro(t){
   d.cpf=get(/^CPF\s*:/i).replace(/\D/g,'');
   d.raca=get(/^Ra[cç]a\s*\/?\s*Cor\s*:/i).toUpperCase();
   d.sexo=get(/^Sexo\s*:/i).toUpperCase();
-  d.idade=(get(/^Data de nascimento[^:]*:/i).match(/(\d+)\s*ano/)||[])[1]||'';
+  const dn=get(/^Data de nascimento[^:]*:/i);d.idade=(dn.match(/(\d+)\s*ano/)||[])[1]||'';d.nasc=(dn.match(/\d{2}\/\d{2}\/\d{4}/)||[])[0]||'';
   d.alergia=get(/^Alergias\s*:?$/i);
   // doenças crônicas (PPDC)
   const dc=new Set();if(/PPDC DM|diab[eé]tic/i.test(t))dc.add('DM');if(/PPDC HA|hipertens/i.test(t))dc.add('HAS');
@@ -211,6 +211,55 @@ async function paginaChecklist(doc,font,bold,D){
   y-=8;linha('Fonte: consulta de medicamentos da SESA-PR'+(window.SESA&&SESA.data?' ('+SESA.data+')':'')+'. Conferir exigências atualizadas no site da SESA-PR.',8,font,M,rgb(.35,.35,.35));
 }
 
+// ---- Relatórios médicos específicos (SESA-PR) ----
+// Relatório DM2 da dapagliflozina: entra quando há dapagliflozina e CID E11.x (modo CEAF).
+const RELATORIOS={dm2:{arquivo:'ter/rel_dm2.pdf',titulo:'Relatório médico específico DM2 (dapagliflozina)'}};
+function relatoriosDe(nomes,cidAt,modelo){
+  if(modelo==='prsdor')return [];
+  const temDapa=nomes.some(n=>semAc(n).replace(/^prsdor\s+/,'').startsWith('dapagliflozina'));
+  return temDapa&&/^E11/.test(String(cidAt||'').trim().toUpperCase())?['dm2']:[];
+}
+// critérios de inclusão (para o formulário): rótulos na ordem do relatório
+const REL_DM2_DCV=['Infarto agudo do miocárdio prévio','Cirurgia de revascularização do miocárdio prévia','Angioplastia prévia das coronárias',
+  'Angina estável ou instável','Acidente vascular cerebral isquêmico prévio','Ataque isquêmico transitório prévio','Insuficiência cardíaca com fração de ejeção abaixo de 40%'];
+// sugestões a partir do texto da anamnese (o médico confere)
+function sugestoesRelDM2(anamnese){const t=semAc(anamnese);return {has:/hipertens|\bhas\b/.test(t),dlp:/dislipid/.test(t),tab:/tabagist/.test(t)&&!/ex-tabagist/.test(t),
+  dcv:[/\biam\b|infarto/.test(t),/revasculariz/.test(t),/angioplast/.test(t),/angina/.test(t),/\bavc\b|acidente vascular/.test(t),/\bait\b|isquemico transitorio/.test(t),/insuficiencia cardiaca/.test(t)]};}
+async function paginaRelDM2(doc,E,font,bold,D){
+  const val=k=>vD(D,k);const {PDFDocument}=PDFLib;
+  const r=await fetch((window.LME_BASE||'')+RELATORIOS.dm2.arquivo);if(!r.ok)throw new Error('Não foi possível carregar o relatório DM2');
+  const src=await PDFDocument.load(await r.arrayBuffer());const [pg]=await doc.copyPages(src,[0]);doc.addPage(pg);
+  const H=841.92,y=b=>H-b+2.2;                       // b = base do texto medida a partir do topo
+  const X=(c,b)=>E.texto(pg,'X',c-2.65,y(b),6,8,{fixo:1});   // X (Helvetica 8) centrado entre os parênteses
+  const T=(t,x,b,w,s=9)=>E.texto(pg,t,x,y(b),w,s);
+  // data nos espaços "___/___/____": cada parte centrada no seu espaço (aceita dd/mm/aaaa, mm/aaaa ou aaaa)
+  const DT=(txt,esp,b,s=8.5)=>{const p=String(txt||'').trim().split('/').filter(Boolean);if(!p.length)return;const pt=[null,null,null];
+    if(p.length>=3){pt[0]=p[0];pt[1]=p[1];pt[2]=p[2];}else if(p.length===2){pt[1]=p[0];pt[2]=p[1];}else pt[2]=p[0];
+    pt.forEach((t,i)=>{if(!t)return;const [a,z]=esp[i];const w=font.widthOfTextAtSize(t,s);E.texto(pg,t,a+Math.max(0,(z-a-w)/2),y(b)+1.5,z-a,s,{fixo:1});});};
+  T(val('nome'),80,105.7,275);DT(val('nasc'),[[454.2,481.9],[484.8,501.4],[504.2,543.1]],105.7,9);
+  T(val('cnspac'),75,119.4,280);
+  const sx=val('sexo')||val('lab_sexo');if(sx==='F')X(395.5,119.4);if(sx==='M')X(462.75,119.4);
+  T(val('idade')||val('lab_idade'),78,133.2,120);T(val('peso')?val('peso')+' kg':'',388,133.2,150);
+  const CX={'E11.2':89.65,'E11.3':139,'E11.4':193.05,'E11.5':242.4,'E11.6':291.8,'E11.7':341.3,'E11.8':390.75,'E11.9':440.95};
+  const cid=val('cid').toUpperCase();if(CX[cid])X(CX[cid],176.5);
+  if(val('rel_decl'))X(50.5,193.8);
+  [324.3,338.7,353.0,367.4,381.8,396.1,410.5].forEach((b,i)=>{if(val('rel_dcv'+(i+1)))X(55.45,b);});
+  if(val('rel_has'))X(405.6,338.7);if(val('rel_dlp'))X(483.4,353.0);if(val('rel_tab'))X(487.85,367.4);
+  if(val('rel_metsu')==='sim')X(336.65,442.4);if(val('rel_metsu')==='nao')X(380.5,442.4);
+  if(val('rel_emuso')==='sim')X(338,464.4);if(val('rel_emuso')==='nao')X(381.85,464.4);
+  // exames: data (por cima de __/__/__) e resultado
+  const dt=val('lab_data'),num=v=>String(v||'').replace(/\s*mL\/min.*$/,'').trim();
+  [[val('lab_glic'),528.1],[val('lab_hba1c')?num(val('lab_hba1c')).replace(/%$/,'')+'%':'',546.1],[num(val('lab_tfg')),575.2]].forEach(([v,b])=>{if(v){T(v,494,b,50);DT(dt,[[387.9,410.0],[418.4,435.1],[443.4,465.6]],b);}});
+  // justificativas: a anamnese (até ~4 linhas; reduz a fonte se precisar)
+  const an=safe(font,val('anamnese'));
+  if(an){const PAUTAS=[650.6,668.6,686.6,704.6];let s=9,ls=wrap(font,an,s,500);
+    while(ls.length>PAUTAS.length&&s>7){s-=.25;ls=wrap(font,an,s,500);}
+    if(ls.length<=PAUTAS.length)ls.forEach((l,i)=>E.texto(pg,l,47,y(PAUTAS[i]+14),500,s,{fixo:1}));
+    else{s=9;for(;s>=5.5;s-=.25){if(wrap(font,an,s,500).length*s*1.2<=70)break;}E.bloco(pg,an,47,H-651.5,500,70,s);}}
+  T(val('medico'),128,751.3,260);T(val('crm'),420,751.3,75);T(val('ufcrm').toUpperCase(),516,751.3,30);
+  const d=val('data');if(d){const [Y,M,Dd]=d.split('-');DT(`${Dd}/${M}/${Y}`,[[391.2,430.0],[432.9,471.7],[474.6,546.8]],768.5,9);}
+}
+
 // Gera o PDF (LME + TERs + checklist) a partir de um objeto de dados D (mesmos nomes dos campos do formulário)
 // mais: D.modelo ('ceaf'|'prsdor'), D.ters (lista), D.editavel, D.incluirChecklist, D.checklist ({secoes,aviso,nomeTipo}).
 async function gerarPDF(D,opts={}){
@@ -320,6 +369,7 @@ async function gerarPDF(D,opts={}){
     PRSDOR_MEDS.forEach(m=>{if(meds.some(x=>x.startsWith(m)))vTer['chk_'+m]='X';});
     Object.entries(g.campos).forEach(([f,c])=>E.texto(pgs[c.p],f==='local'&&g.localData?[vTer.local,vTer.data].filter(Boolean).join(', '):vTer[f],c.x,c.y,c.w,c.s));
   }
+  for(const k of (D.relatorios||[]))if(k==='dm2')await paginaRelDM2(doc,E,font,bold,D);
   if(D.incluirChecklist)await paginaChecklist(doc,font,bold,D);
   E.fim();
   return await doc.save();

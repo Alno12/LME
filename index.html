@@ -189,6 +189,20 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
  <div id="terLista" class="opts" style="flex-direction:column;gap:4px"></div>
 </fieldset>
 
+<fieldset id="relDm2Box" style="display:none"><legend>Relatório médico específico — DM2 (dapagliflozina)</legend>
+ <label style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" name="rel_incluir" checked style="width:auto"> Incluir o relatório no PDF (preenchido com paciente, CID, exames, anamnese e médico)</label>
+ <label style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" name="rel_decl" checked style="width:auto"> Declaro diagnóstico de DM2 (afastados DM1 e pré-diabetes)</label>
+ <label>Critério de inclusão — doença cardiovascular estabelecida (anexar comprovantes):</label>
+ <div class="opts" id="relDcv" style="flex-direction:column;gap:2px"></div>
+ <label>…ou idade (homem &gt; 55 / mulher &gt; 60) com fator de risco: <span id="relIdade" class="hint"></span></label>
+ <div class="opts"><label><input type="checkbox" name="rel_has" style="width:auto"> Hipertensão arterial</label><label><input type="checkbox" name="rel_dlp" style="width:auto"> Dislipidemia</label><label><input type="checkbox" name="rel_tab" style="width:auto"> Tabagismo</label></div>
+ <label>Uso prévio de metformina + sulfonilureia sem atingir a meta (HbA1c &gt; 7,5%)?</label>
+ <div class="opts"><label><input type="radio" name="rel_metsu" value="sim"> Sim</label><label><input type="radio" name="rel_metsu" value="nao"> Não</label></div>
+ <label>Paciente já em uso de dapagliflozina?</label>
+ <div class="opts"><label><input type="radio" name="rel_emuso" value="sim"> Sim</label><label><input type="radio" name="rel_emuso" value="nao"> Não</label></div>
+ <p class="hint" style="margin:6px 0 0">Glicemia, HbA1c e TFG vêm do painel de exames (com a data); a justificativa é a anamnese. As caixinhas de fator de risco já vêm sugeridas pela anamnese — confira.</p>
+</fieldset>
+
 <fieldset><legend>13 · Atestado de capacidade *</legend>
  <div class="opts"><label><input type="radio" name="incapaz" value="0">Paciente capaz</label><label><input type="radio" name="incapaz" value="1">Incapaz</label></div>
  <input name="resp" placeholder="Nome do responsável (se incapaz)">
@@ -277,21 +291,21 @@ function updCnt(){const n=$('anamnese').value.length,el=document.getElementById(
 updCnt();
 document.getElementById('limparTudo').onclick=()=>{
   if(!confirm('Limpar TODOS os campos, inclusive unidade, CNES, médico e CNS salvos?'))return;
-  F.querySelectorAll('input,textarea').forEach(x=>{if(x.name==='data')return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.name==='data')return;if(x.type==='checkbox'&&!x.name)return;if(x.type==='radio'||x.type==='checkbox')x.checked=x.defaultChecked;else x.value='';});
   document.getElementById('selUni').value='';document.getElementById('selMed').value='';
   const c=document.getElementById('cola');if(c)c.value='';const cm=document.getElementById('colaMsg');if(cm)cm.textContent='';
   try{localStorage.removeItem(KEY);}catch(e){}
   $('data').valueAsDate=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);
   document.getElementById('msg').textContent='';fecharPreview();
-  updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();aplicarModelo();resumoMedico();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);
+  updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();resumoMedico();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);
 };
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
-  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();aplicarModelo();fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);dataHoje();};
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='checkbox'&&!x.name)return;if(x.type==='radio'||x.type==='checkbox')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);dataHoje();};
 
 function setRadio(n,v){const r=F.querySelector(`[name="${n}"][value="${v}"]`);if(r)r.checked=true;}
 document.getElementById('btnCola').onclick=()=>{
   const d=parseCadastro(document.getElementById('cola').value),ok=[];
-  PAC={sexo:/FEM/.test(d.sexo)?'F':(d.sexo?'M':''),idade:d.idade||''};montarFrases();labsDoPaciente();
+  PAC={sexo:/FEM/.test(d.sexo)?'F':(d.sexo?'M':''),idade:d.idade||'',nasc:d.nasc||''};montarFrases();labsDoPaciente();
   if(d.nome){$('nome').value=d.nome;ok.push('nome');}
   if(d.mae&&!/n[aã]o informad/i.test(d.mae)){$('mae').value=d.mae;ok.push('mãe');}
   if(d.cpf.length===11){setRadio('doctipo','0');$('docnum').value=d.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');ok.push('CPF');}
@@ -331,6 +345,8 @@ montarPresets('selUni',UNIDADES,'uni');montarPresets('selMed',MEDICOS,'med');res
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
+  {v:'1.14.0',data:'--/--/----',hora:'--:--',novidades:[
+    'Relatório médico específico de DM2 (dapagliflozina) preenchido e impresso junto com o LME e o TER quando o medicamento é dapagliflozina com CID E11: dados do paciente (com data de nascimento), CID, critérios de inclusão, exames (glicemia, HbA1c, TFG), justificativa e médico.']},
   {v:'1.13.0',data:'01/12/2026',hora:'10:48',novidades:[
     'Novo: "modo novo" (beta) em 3 passos, com prévia ao vivo do LME e painel do que falta. Abra pelo link "✨ Experimentar o modo novo" no topo; o modo clássico continua igual.',
     'Os dois modos usam o mesmo núcleo: mesmo PDF, mesmos TERs, mesmos dados do médico e frases salvas.',
@@ -610,10 +626,20 @@ document.getElementById('outroMed').onclick=()=>{
   // anamnese: fica a 1ª linha (perfil do paciente) e a linha dos exames
   const ls=$('anamnese').value.split('\n');const pri=ls[0]&&!ehLinhaExame(ls[0])?ls[0]:'';
   $('anamnese').value=[pri,...ls.filter(ehLinhaExame)].filter(Boolean).join('\n');
-  terDesmarcado.clear();jaPerguntado.clear();fecharPreview();msg.textContent='';
+  terDesmarcado.clear();jaPerguntado.clear();fecharPreview();msg.textContent='';relTocado.clear();
   aplicarModelo();syncLabs();
   $('med1').scrollIntoView({behavior:'smooth',block:'center'});$('med1').focus();
 };
+// ---- Relatório específico DM2 (dapagliflozina) ----
+(()=>{const box=document.getElementById('relDcv');REL_DM2_DCV.forEach((t,i)=>{const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.name='rel_dcv'+(i+1);c.style.width='auto';l.append(c,document.createTextNode(' '+t));box.append(l);});})();
+const relTocado=new Set();['input','change','click'].forEach(ev=>F.addEventListener(ev,e=>{if(/^rel_/.test(e.target.name||''))relTocado.add(e.target.name);},true));
+function atualizarRelDM2(){const ap=relatoriosDe(nomesMeds(),$('cid').value,modo()).includes('dm2');document.getElementById('relDm2Box').style.display=ap?'':'none';if(!ap)return;
+  const sg=sugestoesRelDM2($('anamnese').value);
+  [['rel_has',sg.has],['rel_dlp',sg.dlp],['rel_tab',sg.tab]].concat(sg.dcv.map((v,i)=>['rel_dcv'+(i+1),v])).forEach(([n,v])=>{if(!relTocado.has(n))$(n).checked=v;});
+  if(!relTocado.has('rel_emuso')){const t=(F.querySelector('[name=tiposol]:checked')||{}).value;const r=F.querySelector(`[name=rel_emuso][value=${t==='renovacao'?'sim':'nao'}]`);if(r)r.checked=true;}
+  const id=+(PAC.idade||document.getElementById('lab_idade').value||0),sx=PAC.sexo||(F.querySelector('[name=lab_sexo]:checked')||{}).value;
+  document.getElementById('relIdade').textContent=id&&sx?`(paciente ${sx==='F'?'mulher':'homem'}, ${id} anos: ${(sx==='F'?id>60:id>55)?'atende a idade':'não atende a idade'})`:'';}
+F.addEventListener('input',atualizarRelDM2);F.addEventListener('change',atualizarRelDM2);
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 
 function validar(){
@@ -624,7 +650,10 @@ function validar(){
 
 // ---- geração do PDF: junta os dados do formulário e usa o núcleo (nucleo.js) ----
 function dadosChecklist(){return checklistDe(nomesMeds(),$('cid').value,(F.querySelector('[name=tiposol]:checked')||{}).value||'nova');}
-function coletar(){const D={};[...F.elements].forEach(e=>{if(e.name&&!(e.name in D))D[e.name]=val(e.name);});
+function coletar(){const D={};[...F.elements].forEach(e=>{if(e.name&&!(e.name in D))D[e.name]=e.type==='checkbox'?(e.checked?'1':''):val(e.name);});
+  LABS.forEach(([id])=>D[id]=document.getElementById(id).value.trim());D.lab_data=document.getElementById('lab_data').value.trim();D.lab_idade=document.getElementById('lab_idade').value.trim();
+  D.idade=PAC.idade||D.lab_idade;D.sexo=PAC.sexo||D.lab_sexo||'';D.nasc=PAC.nasc||'';
+  D.relatorios=D.rel_incluir?relatoriosDe(nomesMeds(),$('cid').value,modo()):[];
   D.modelo=modo();D.ters=tersMarcados();D.editavel=document.getElementById('editavel').checked;
   D.incluirChecklist=document.getElementById('chkNoPdf').checked;D.checklist=dadosChecklist();return D;}
 function gerar(opts={}){return gerarPDF(coletar(),opts);}
