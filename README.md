@@ -16,6 +16,7 @@ Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.ht
 
 | Versão | Data e hora | Mudanças |
 |---|---|---|
+| 1.12.0 | 30/11/2026 23:22 | Botão "Outro medicamento (mesmo paciente)"; LDL por Friedewald; exames numa linha separada por vírgula; TFG sem "(CKD-EPI 2021)" no texto; rádios opcionais podem ser desmarcados |
 | 1.11.1 | 30/11/2026 21:28 | Data da solicitação sempre a de hoje (editável); colar o prontuário não muda mais a data; "Novo paciente" volta para hoje |
 | 1.11.0 | 30/11/2026 21:11 | Compartilhar PDF (WhatsApp, e-mail); 1º mês copia para os demais; CID formatado (M19.9); card do médico compacto; TER com cidade em maiúsculas e "Não" marcado na autorização; X centralizado no LME do Paraná Sem Dor; fechar pré-visualização |
 | 1.10.0 | 30/11/2026 20:53 | TER do Programa Paraná Sem Dor (`ter/prsdor.pdf`) com o medicamento marcado; pergunta "Programa Paraná Sem Dor?" ao escolher codeína, morfina, metadona ou gabapentina; painel de exames (CT, HDL, LDL, TRIG, HbA1c, glicemia, creatinina) com TFG pela CKD-EPI 2021 |

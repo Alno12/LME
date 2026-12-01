@@ -138,7 +138,7 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
  <div class="row labs">
   <div><label>CT (mg/dL)</label><input id="lab_ct" inputmode="decimal"></div>
   <div><label>HDL (mg/dL)</label><input id="lab_hdl" inputmode="decimal"></div>
-  <div><label>LDL (mg/dL)</label><input id="lab_ldl" inputmode="decimal"></div>
+  <div><label>LDL (mg/dL) — calcula sozinho</label><input id="lab_ldl" inputmode="decimal" placeholder="Friedewald"></div>
   <div><label>TRIG (mg/dL)</label><input id="lab_trig" inputmode="decimal"></div>
  </div>
  <div class="row labs">
@@ -219,6 +219,7 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
  <button type="button" class="pri" id="gen">Gerar PDF</button>
  <button type="button" id="share">📤 Compartilhar</button>
  <button type="button" id="prev">Pré-visualizar</button>
+ <button type="button" id="outroMed" title="Mantém médico, paciente e exames; limpa medicamento, CID e justificativa">Outro medicamento (mesmo paciente)</button>
  <button type="button" id="novo">Novo paciente</button>
  <button type="button" id="limparTudo">Limpar tudo</button>
  <label style="display:flex;gap:6px;align-items:center;color:var(--fg);margin:0 4px" title="Os campos saem editáveis no PDF (Chrome, Acrobat)"><input type="checkbox" id="editavel" style="width:auto" checked> PDF editável</label>
@@ -375,6 +376,12 @@ montarPresets('selUni',UNIDADES,'uni');montarPresets('selMed',MEDICOS,'med');res
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
+  {v:'1.12.0',data:'30/11/2026',hora:'23:22',novidades:[
+    'Botão "Outro medicamento (mesmo paciente)": mantém médico, paciente, campo 13, campos 18–22 e exames; limpa medicamentos, CID, tratamento prévio e TER. Na anamnese fica a 1ª linha (perfil) e a linha dos exames.',
+    'LDL calculado sozinho (Friedewald: CT − HDL − TRIG/5, com TRIG < 400). Se você digitar o LDL, vale o seu valor.',
+    'Exames numa linha só, separados por vírgula: "Exames de 10/2026: CT = 238, HDL = 40, LDL = 172, TRIG = 128...".',
+    'TFG sem o "(CKD-EPI 2021)" no texto: "TFG = 69 mL/min/1,73m²".',
+    'Campos de marcar (capaz/incapaz, tratamento prévio, preenchido por, raça/cor, documento...): clicar de novo na opção marcada desmarca, deixando em branco.']},
   {v:'1.11.1',data:'30/11/2026',hora:'21:28',novidades:[
     'Data da solicitação (campo 16) sempre com a data de hoje, editável. Ao colar o prontuário ela não muda mais para a data da consulta.',
     '"Novo paciente" volta a data para hoje.']},
@@ -646,20 +653,23 @@ function tfgCKDEPI(cr,idade,sexo){if(!(cr>0)||!(idade>0)||!sexo)return null;cons
 function calcTFG(){const sx=(F.querySelector('[name=lab_sexo]:checked')||{}).value;
   const t=tfgCKDEPI(numBR(document.getElementById('lab_creat').value),numBR(document.getElementById('lab_idade').value),sx);
   document.getElementById('lab_tfg').value=t?Math.round(t)+' mL/min/1,73m²':'';}
+// LDL pela fórmula de Friedewald (LDL = CT − HDL − TRIG/5), só com TRIG < 400 e se o LDL não foi digitado à mão
+function calcLDL(){const el=document.getElementById('lab_ldl');if(el.dataset.manual)return;
+  const ct=numBR(document.getElementById('lab_ct').value),hdl=numBR(document.getElementById('lab_hdl').value),tg=numBR(document.getElementById('lab_trig').value);
+  el.value=(ct>0&&hdl>0&&tg>0&&tg<400)?String(Math.round(ct-hdl-tg/5)):'';
+  el.title=tg>=400?'TRIG ≥ 400: Friedewald não se aplica, digite o LDL medido':'';}
+// linha dos exames: "Exames de 10/2026: CT = 238, HDL = 40, LDL = 172, TRIG = 128, ..." (uma linha, separada por vírgula)
+const ehLinhaExame=l=>{const t=l.trim().toLowerCase();return /^exames (de|em) /.test(t)||LABS.some(([,rot])=>t.startsWith(rot.toLowerCase()+' ='));};
+function linhaExames(){const dt=document.getElementById('lab_data').value.trim();
+  const itens=LABS.map(([id,rot,un])=>{const v=document.getElementById(id).value.trim();return v?rot+' = '+v+(un&&!v.endsWith(un)?un:''):'';}).filter(Boolean);
+  return itens.length?(dt?'Exames de '+dt+': ':'')+itens.join(', '):'';}
 function syncLabs(){
-  calcTFG();const ta=$('anamnese');let ls=ta.value===''?[]:ta.value.split('\n');
-  const dt=document.getElementById('lab_data').value.trim();
-  LABS.forEach(([id,rot,un])=>{let v=document.getElementById(id).value.trim();
-    const i=ls.findIndex(l=>l.trim().toLowerCase().startsWith(rot.toLowerCase()+' ='));
-    if(id==='lab_tfg'&&v)v+=' (CKD-EPI 2021)';
-    const linha=v?rot+' = '+v+(un&&!v.endsWith(un)?un:''):'';
-    if(linha){if(i>=0)ls[i]=linha;else ls.push(linha);}else if(i>=0)ls.splice(i,1);});
-  const iD=ls.findIndex(l=>/^exames (de|em) /i.test(l.trim()));
-  const temLab=LABS.some(([id])=>document.getElementById(id).value.trim());
-  if(dt&&temLab){const ld='Exames de '+dt+':';const p=ls.findIndex(l=>LABS.some(([,rot])=>l.trim().toLowerCase().startsWith(rot.toLowerCase()+' =')));
-    if(iD>=0)ls[iD]=ld;else if(p>=0)ls.splice(p,0,ld);}else if(iD>=0)ls.splice(iD,1);
-  ta.value=ls.join('\n');updCnt();marcarFrases();
+  calcTFG();calcLDL();const ta=$('anamnese');const ls=ta.value===''?[]:ta.value.split('\n');
+  const pos=ls.findIndex(ehLinhaExame);const resto=ls.filter(l=>!ehLinhaExame(l));const nova=linhaExames();
+  if(nova)resto.splice(pos>=0?pos:resto.length,0,nova);
+  ta.value=resto.join('\n');updCnt();marcarFrases();
 }
+document.getElementById('lab_ldl').addEventListener('input',e=>{if(e.target.value.trim())e.target.dataset.manual='1';else delete e.target.dataset.manual;});
 LABS.forEach(([id])=>{if(id!=='lab_tfg')document.getElementById(id).addEventListener('input',syncLabs);});
 ['lab_idade','lab_data'].forEach(id=>document.getElementById(id).addEventListener('input',syncLabs));
 F.querySelectorAll('[name=lab_sexo]').forEach(r=>r.addEventListener('change',syncLabs));
@@ -671,6 +681,25 @@ F.addEventListener('input',e=>{const n=e.target.name||'';if(n==='cid'||/^cidsec\
 // ---- pré-visualização: fechar ----
 function fecharPreview(){const pv=document.getElementById('pv');pv.style.display='none';pv.removeAttribute('src');document.getElementById('pvBar').style.display='none';}
 document.getElementById('pvFechar').onclick=fecharPreview;
+// ---- rádios opcionais: clicar de novo na opção marcada desmarca (fica em branco) ----
+const DESMARCAVEIS=['incapaz','trat','por','raca','doctipo','pcid','dor30','eva','refrat','lab_sexo'];
+const radioDe=t=>t&&(t.type==='radio'?t:(t.closest&&t.closest('label')?t.closest('label').querySelector('input[type=radio]'):null));
+F.addEventListener('pointerdown',e=>{const r=radioDe(e.target);if(r)r._era=r.checked;},true);
+F.addEventListener('click',e=>{const r=e.target;if(!(r instanceof HTMLInputElement)||r.type!=='radio'||!DESMARCAVEIS.includes(r.name))return;
+  if(r._era){r.checked=false;r._era=false;r.dispatchEvent(new Event('change',{bubbles:true}));}else r._era=r.checked;},true);
+// ---- "Outro medicamento (mesmo paciente)": mantém médico, paciente, campo 13, campos 18-22 e exames; limpa o resto ----
+document.getElementById('outroMed').onclick=()=>{
+  for(let i=1;i<=6;i++){$('med'+i).value='';for(let m=1;m<=6;m++){const q=$(`q${i}_${m}`);q.value='';delete q.dataset.manual;}}
+  ['cid','diag','cidsec1','cidsec2','cidsec3','cidsec4','refratquais','tratdesc'].forEach(n=>{if($(n))$(n).value='';});
+  F.querySelectorAll('[name=pcid],[name=dor30],[name=eva],[name=refrat],[name=trat],[name=cidpick]').forEach(r=>r.checked=false);
+  F.querySelector('[name=tiposol][value=nova]').checked=true;F.querySelector('[name=modelo][value=ceaf]').checked=true;
+  // anamnese: fica a 1ª linha (perfil do paciente) e a linha dos exames
+  const ls=$('anamnese').value.split('\n');const pri=ls[0]&&!ehLinhaExame(ls[0])?ls[0]:'';
+  $('anamnese').value=[pri,...ls.filter(ehLinhaExame)].filter(Boolean).join('\n');
+  terDesmarcado.clear();jaPerguntado.clear();fecharPreview();msg.textContent='';
+  aplicarModelo();syncLabs();
+  $('med1').scrollIntoView({behavior:'smooth',block:'center'});$('med1').focus();
+};
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 
 function validar(){
