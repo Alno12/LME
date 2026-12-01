@@ -16,6 +16,7 @@ Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.ht
 
 | Versão | Data e hora | Mudanças |
 |---|---|---|
+| 1.14.0 | 01/12/2026 15:51 | Relatório médico específico DM2 (dapagliflozina) preenchido junto com LME e TER (`ter/rel_dm2.pdf`); data de nascimento do prontuário; dados do médico amarrados (troca completa, conferência antes de gerar); CRM da Dra. Patricia |
 | 1.13.0 | 01/12/2026 10:48 | Modo novo (beta) em `/novo/` — 3 passos, prévia ao vivo, painel do que falta; núcleo compartilhado `nucleo.js` (mesmo PDF nos dois modos); médico, CRM e estabelecimento nunca vêm do prontuário; v1.12.0 arquivada em `/v1.12.0/` |
 | 1.12.0 | 30/11/2026 23:22 | Botão "Outro medicamento (mesmo paciente)"; LDL por Friedewald; exames numa linha separada por vírgula; TFG sem "(CKD-EPI 2021)" no texto; rádios opcionais podem ser desmarcados |
 | 1.11.1 | 30/11/2026 21:28 | Data da solicitação sempre a de hoje (editável); colar o prontuário não muda mais a data; "Novo paciente" volta para hoje |
