@@ -55,6 +55,12 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
 .chip.lab{border-style:dashed}
 body.m-ceaf .so-prsdor,body.m-prsdor .so-ceaf{display:none!important}
 #dlgPrsdor::backdrop{background:rgba(0,0,0,.45)}
+fieldset.compacto{padding:8px 12px 10px}
+fieldset.compacto label{margin-top:2px}
+#detMed{margin-top:6px}
+#detMed summary{cursor:pointer;color:var(--mut);font-size:.85rem;padding:2px 0;list-style-position:inside}
+#detMed summary b{color:var(--fg);font-weight:600}
+select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg);font:inherit}
 </style>
 </head>
 <body>
@@ -63,23 +69,23 @@ body.m-ceaf .so-prsdor,body.m-prsdor .so-ceaf{display:none!important}
 <p class="sub">Preencha os campos e gere o PDF do Laudo de Solicitação. Os dados do médico e do estabelecimento ficam salvos neste navegador; os do paciente, não.</p>
 
 <form id="f" autocomplete="off">
-<fieldset><legend>Médico e estabelecimento</legend>
- <label>Unidade</label><div class="opts" id="preUni"></div>
- <label>Médico</label><div class="opts" id="preMed"></div>
+<fieldset class="compacto"><legend>Médico e estabelecimento</legend>
+ <div class="row">
+  <div class="w2"><label>Unidade</label><select id="selUni"></select></div>
+  <div class="w2"><label>Médico</label><select id="selMed"></select></div>
+  <div><label>16 · Data *</label><input name="data" type="date"></div>
+ </div>
+ <details id="detMed"><summary id="resumoMed"></summary>
  <div class="row">
   <div><label>1 · CNES *</label><input name="cnes" maxlength="7" inputmode="numeric" data-keep></div>
   <div class="w2"><label>2 · Estabelecimento de saúde</label><input name="estab" data-keep></div>
- </div>
- <div class="row">
-  <div class="w2"><label>14 · Nome do médico solicitante *</label><input name="medico" data-keep></div>
+  <div class="w2"><label>14 · Nome do médico *</label><input name="medico" data-keep></div>
   <div><label>15 · CNS do médico *</label><input name="cnsmed" maxlength="18" inputmode="numeric" data-keep></div>
-  <div><label>16 · Data *</label><input name="data" type="date"></div>
+  <div><label>CRM</label><input name="crm" inputmode="numeric" data-keep></div>
+  <div><label>UF CRM</label><input name="ufcrm" maxlength="2" style="text-transform:uppercase" data-keep></div>
+  <div class="w2"><label>Cidade - UF (TER)</label><input name="cidade" placeholder="Guaíra - PR" data-keep></div>
  </div>
- <div class="row">
-  <div><label>CRM (para o TER)</label><input name="crm" inputmode="numeric" data-keep></div>
-  <div><label>UF do CRM</label><input name="ufcrm" maxlength="2" style="text-transform:uppercase" data-keep></div>
-  <div class="w2"><label>Cidade - UF (local no TER)</label><input name="cidade" placeholder="Guaíra - PR" data-keep></div>
- </div>
+ </details>
 </fieldset>
 
 <fieldset><legend>Colar dados do cadastro</legend>
@@ -211,6 +217,7 @@ body.m-ceaf .so-prsdor,body.m-prsdor .so-ceaf{display:none!important}
 
 <div class="bar">
  <button type="button" class="pri" id="gen">Gerar PDF</button>
+ <button type="button" id="share">📤 Compartilhar</button>
  <button type="button" id="prev">Pré-visualizar</button>
  <button type="button" id="novo">Novo paciente</button>
  <button type="button" id="limparTudo">Limpar tudo</button>
@@ -228,6 +235,7 @@ body.m-ceaf .so-prsdor,body.m-prsdor .so-ceaf{display:none!important}
  <p id="dlgPrsdorTxt" style="margin:0 0 12px"></p>
  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" id="prsNao">Não, manter CEAF</button><button type="button" class="pri" id="prsSim">Sim, usar LME e TER do Paraná Sem Dor</button></div>
 </dialog>
+<div id="pvBar" style="display:none;justify-content:flex-end;margin-top:10px"><button type="button" id="pvFechar">✕ Fechar pré-visualização</button></div>
 <iframe id="pv" title="Pré-visualização"></iframe>
 </main>
 
@@ -245,7 +253,11 @@ for(let i=1;i<=6;i++){
    [1,2,3,4,5,6].map(m=>`<td class="q"><input name="q${i}_${m}" maxlength="4" inputmode="numeric" placeholder="${m}º"></td>`).join('')+
    `<td><button type="button" data-cp="${i}" title="Repetir 1º mês" style="padding:6px 8px">=</button></td></tr>`);
 }
-rows.addEventListener('click',e=>{const i=e.target.dataset.cp;if(!i)return;const v=$(`q${i}_1`).value;for(let m=2;m<=6;m++)$(`q${i}_${m}`).value=v;});
+rows.addEventListener('click',e=>{const i=e.target.dataset.cp;if(!i)return;const v=$(`q${i}_1`).value;for(let m=2;m<=6;m++){const el=$(`q${i}_${m}`);el.value=v;delete el.dataset.manual;}});
+// 1º mês copia sozinho para os outros meses; um mês editado à mão não é mais sobrescrito (até ser apagado)
+rows.addEventListener('input',e=>{const m=(e.target.name||'').match(/^q(\d)_(\d)$/);if(!m)return;const [,i,mes]=m;
+  if(mes==='1'){for(let k=2;k<=6;k++){const el=$(`q${i}_${k}`);if(!el.dataset.manual)el.value=e.target.value;}}
+  else{if(e.target.value.trim())e.target.dataset.manual='1';else delete e.target.dataset.manual;}});
 $('data').valueAsDate=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);
 
 // persistência dos dados do médico
@@ -260,15 +272,15 @@ updCnt();
 document.getElementById('limparTudo').onclick=()=>{
   if(!confirm('Limpar TODOS os campos, inclusive unidade, CNES, médico e CNS salvos?'))return;
   F.querySelectorAll('input,textarea').forEach(x=>{if(x.name==='data')return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});
-  document.querySelectorAll('#preUni input,#preMed input').forEach(r=>r.checked=false);
+  document.getElementById('selUni').value='';document.getElementById('selMed').value='';
   const c=document.getElementById('cola');if(c)c.value='';const cm=document.getElementById('colaMsg');if(cm)cm.textContent='';
   try{localStorage.removeItem(KEY);}catch(e){}
   $('data').valueAsDate=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);
-  document.getElementById('msg').textContent='';const pv=document.getElementById('pv');pv.style.display='none';pv.removeAttribute('src');
-  updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();aplicarModelo();
+  document.getElementById('msg').textContent='';fecharPreview();
+  updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();aplicarModelo();resumoMedico();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);
 };
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
-  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();aplicarModelo();};
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='radio')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};montarFrases();aplicarModelo();fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);};
 
 function parseCadastro(t){
   const L=t.split(/\r?\n/).map(s=>s.trim());const get=re=>{for(let i=0;i<L.length;i++){const m=L[i].match(re);if(m){const rest=L[i].slice(m[0].length).trim();if(rest)return rest;for(let j=i+1;j<L.length;j++)if(L[j])return /:$/.test(L[j])?'':L[j];}}return '';};
@@ -340,17 +352,36 @@ const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase(
 function acharPreset(list,txt){const t=norm(txt);return list.find(p=>t.includes(norm(p.nome))||norm(p.nome).includes(t));}
 function aplicar(tipo,p){
   if(tipo==='uni'){$('cnes').value=p.cod;$('estab').value=p.nome;if(p.cidade)$('cidade').value=p.cidade;}else{$('medico').value=p.nome;$('cnsmed').value=p.cod;if(p.crm){$('crm').value=p.crm;$('ufcrm').value=p.uf||'';}}
-  const r=document.querySelector(`#${tipo==='uni'?'preUni':'preMed'} input[value="${p.cod}"]`);if(r)r.checked=true;
+  document.getElementById(tipo==='uni'?'selUni':'selMed').value=p.cod;
   ['cnes','estab','medico','cnsmed','crm','ufcrm','cidade'].forEach(n=>$(n).dispatchEvent(new Event('input',{bubbles:true})));
+  resumoMedico();
 }
-function montarPresets(id,list,tipo){const box=document.getElementById(id);
-  list.forEach(p=>{const l=document.createElement('label');const i=document.createElement('input');i.type='radio';i.name='pre_'+tipo;i.value=p.cod;
-    i.onchange=()=>aplicar(tipo,p);l.append(i,document.createTextNode(` ${p.nome} (${p.cod})`));box.append(l);});
-  const cur=tipo==='uni'?$('cnes').value:$('cnsmed').value;const r=box.querySelector(`input[value="${cur}"]`);if(r)r.checked=true;}
-montarPresets('preUni',UNIDADES,'uni');montarPresets('preMed',MEDICOS,'med');
+// listas de unidade/médico + resumo de uma linha (o detalhe abre para editar)
+function montarPresets(id,list,tipo){const sel=document.getElementById(id);sel.textContent='';
+  const op=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.append(o);};
+  op('','— escolher —');list.forEach(p=>op(p.cod,p.nome));op('outro','Outro (digitar)');
+  sel.onchange=()=>{const p=list.find(x=>x.cod===sel.value);if(p)aplicar(tipo,p);else if(sel.value==='outro'){document.getElementById('detMed').open=true;$(tipo==='uni'?'cnes':'medico').focus();}resumoMedico();};
+  const cur=tipo==='uni'?$('cnes').value:$('cnsmed').value;sel.value=list.some(p=>p.cod===cur)?cur:(cur?'outro':'');}
+function resumoMedico(){const v=n=>$(n).value.trim();
+  const partes=[v('cnes')&&'CNES <b>'+v('cnes')+'</b>',v('cnsmed')&&'CNS <b>'+v('cnsmed')+'</b>',v('crm')&&'CRM <b>'+v('crm')+(v('ufcrm')?'-'+v('ufcrm').toUpperCase():'')+'</b>',v('cidade')&&'<b>'+v('cidade')+'</b>'].filter(Boolean);
+  const el=document.getElementById('resumoMed');el.textContent='';
+  // monta sem innerHTML com dados do usuário
+  const tmp=document.createElement('span');partes.forEach((p,i)=>{if(i)tmp.append(' · ');const m=p.match(/^(.*?)<b>(.*)<\/b>$/);if(m){tmp.append(m[1]);const b=document.createElement('b');b.textContent=m[2];tmp.append(b);}});
+  el.append(partes.length?tmp:'Preencher CNES, CNS, CRM e cidade',' — editar');
+  if(!v('cnes')||!v('cnsmed')||!v('medico'))document.getElementById('detMed').open=true;}
+['cnes','estab','medico','cnsmed','crm','ufcrm','cidade'].forEach(n=>$(n).addEventListener('input',resumoMedico));
+montarPresets('selUni',UNIDADES,'uni');montarPresets('selMed',MEDICOS,'med');resumoMedico();
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
+  {v:'1.11.0',data:'30/11/2026',hora:'21:11',novidades:[
+    'Botão "📤 Compartilhar": envia o PDF por WhatsApp, e-mail etc. pelo menu do aparelho (onde o navegador não permite, baixa o arquivo).',
+    'Quantidade do 1º mês copiada sozinha para os outros meses (dá para mudar qualquer mês depois).',
+    'CID formatado sozinho: m199 vira M19.9.',
+    'Card "Médico e estabelecimento" compacto: unidade, médico e data numa linha; CNES, CNS, CRM e cidade num resumo que abre para editar.',
+    'TER: cidade em maiúsculas (GUAÍRA - PR) e "Não" marcado na autorização de uso de informações (onde o TER tem essa opção).',
+    'LME do Paraná Sem Dor: X centralizado nos quadradinhos (campo 13 e demais).',
+    'Botão "✕ Fechar pré-visualização".']},
   {v:'1.10.0',data:'30/11/2026',hora:'20:53',novidades:[
     'TER do Programa Paraná Sem Dor (codeína, morfina, metadona e gabapentina) sai junto com o LME do programa, já com o medicamento marcado.',
     'Ao escolher codeína, morfina, metadona ou gabapentina, aparece a pergunta "Programa Paraná Sem Dor?". Respondendo Sim, muda para o LME e o TER do programa.',
@@ -630,6 +661,12 @@ LABS.forEach(([id])=>{if(id!=='lab_tfg')document.getElementById(id).addEventList
 F.querySelectorAll('[name=lab_sexo]').forEach(r=>r.addEventListener('change',syncLabs));
 function labsDoPaciente(){if(PAC.idade&&!document.getElementById('lab_idade').value)document.getElementById('lab_idade').value=PAC.idade;
   if(PAC.sexo&&!F.querySelector('[name=lab_sexo]:checked')){const r=F.querySelector(`[name=lab_sexo][value=${PAC.sexo}]`);if(r)r.checked=true;}calcTFG();}
+// ---- CID sempre maiúsculo e com ponto: m199 -> M19.9 ----
+function fmtCID(v){v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return /^[A-Z]\d{2}[0-9A-Z]/.test(v)?v.slice(0,3)+'.'+v.slice(3,4):v.slice(0,4);}
+F.addEventListener('input',e=>{const n=e.target.name||'';if(n==='cid'||/^cidsec\d$/.test(n)){const f=fmtCID(e.target.value);if(f!==e.target.value)e.target.value=f;}},true);
+// ---- pré-visualização: fechar ----
+function fecharPreview(){const pv=document.getElementById('pv');pv.style.display='none';pv.removeAttribute('src');document.getElementById('pvBar').style.display='none';}
+document.getElementById('pvFechar').onclick=fecharPreview;
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 
 function validar(){
@@ -754,9 +791,11 @@ async function gerar(opts={}){
   if(val('refrat')==='nao')X(306.3,345,7);
   if(val('refrat')==='sim')X(336.8,345,7);
   txt(val('refratquais'),110,336.5,222,9);
-  const XP={trat:{0:[69.6,306.5],1:[109.6,306.5]},incapaz:{0:[69.6,253.5],1:[105.6,253.5]},
-    por:{0:[241.6,156],1:[287.6,156],2:[360.6,156],3:[482.6,156],4:[68.6,142.5]},
-    raca:{0:[68.6,112.5],1:[118.6,112.5],2:[68.6,101],3:[118.6,99],4:[68.6,86.5]},doctipo:{0:[68.6,62.5],1:[109.6,62.5]}};
+  // centros dos quadradinhos medidos no modelo (x, y a partir do topo); o X (Helvetica-Bold 8,5) é centralizado neles
+  const C=(cx,cy)=>[cx-2.83,792-cy-3.05];
+  const XP={trat:{0:C(72.5,482.7),1:C(112.2,482.8)},incapaz:{0:C(73.2,537.6),1:C(108.6,537.2)},
+    por:{0:C(245.0,634.5),1:C(290.5,634.3),2:C(362.4,634.2),3:C(485.4,634.0),4:C(72.0,647.7)},
+    raca:{0:C(71.5,676.6),1:C(121.6,679.1),2:C(71.6,688.3),3:C(121.7,690.7),4:C(71.7,702.5)},doctipo:{0:C(71.6,727.0),1:C(112.2,726.8)}};
   const xm=(g)=>{const v=val(g);if(v!==''&&XP[g][v])X(...XP[g][v]);};
   xm('trat');txt(val('tratdesc'),165,306,385,9);
   xm('incapaz');txt(val('resp'),322,251,224,9);
@@ -809,7 +848,7 @@ async function gerar(opts={}){
   // ---- TERs marcados, depois do LME ----
   const d2=val('data');const dataBR=d2?(()=>{const [Y,M,D]=d2.split('-');return `${D}/${M}/${Y}`;})():'';
   const incapaz=val('incapaz')==='1';
-  const vTer={paciente_eu:val('nome'),medico_linha:val('medico'),local:val('cidade'),data:dataBR,nome:val('nome'),cns:val('cnspac'),
+  const vTer={autoriza_nao:'X',paciente_eu:val('nome'),medico_linha:val('medico'),local:val('cidade').toUpperCase(),data:dataBR,nome:val('nome'),cns:val('cnspac'),
     responsavel:incapaz?val('resp'):'',medico:val('medico'),crm:val('crm'),uf:val('ufcrm').toUpperCase(),data_medico:dataBR};
   for(const k of tersMarcados()){
     const g=TERS[k];const r=await fetch('ter/'+g.arquivo);if(!r.ok)throw new Error('Não foi possível carregar '+g.titulo);
@@ -843,11 +882,21 @@ async function run(download,opts={}){
       const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
       if(dl){try{await dl.save({filename:fn,data:new Blob([bytes],{type:'application/pdf'})});}catch(e){if(e&&e.code!=='declined')msg.textContent='Não foi possível salvar: '+(e.message||e.code);}}
       else{const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();}}
-    else{const f=document.getElementById('pv');f.src=url;f.style.display='block';f.scrollIntoView({behavior:'smooth'});}
+    else{const f=document.getElementById('pv');f.src=url;f.style.display='block';document.getElementById('pvBar').style.display='flex';document.getElementById('pvBar').scrollIntoView({behavior:'smooth'});}
   }catch(e){msg.textContent='Erro: '+e.message;}
 }
 document.getElementById('gen').onclick=()=>run(true);
 document.getElementById('btnChecklist').onclick=()=>run(false,{soChecklist:1});
+// Compartilhar (WhatsApp, e-mail...) pelo menu do próprio aparelho/navegador
+document.getElementById('share').onclick=async()=>{
+  const falta=validar();msg.textContent=falta.length?'Atenção — campos obrigatórios vazios: '+falta.join(', '):'';
+  try{const bytes=await gerar();const fn=nomeArquivo('LME');const file=new File([bytes],fn,{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:fn.replace(/\.pdf$/,''),text:fn.replace(/\.pdf$/,'')});}catch(e){if(e&&e.name!=='AbortError')throw e;}
+    }else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=fn;document.body.appendChild(a);a.click();a.remove();
+      msg.textContent='Este navegador não compartilha arquivos direto. O PDF foi baixado: anexe-o no WhatsApp ou no e-mail.';}
+  }catch(e){msg.textContent='Erro ao compartilhar: '+e.message;}
+};
 // app instalável (Chrome): registra o service worker quando servido pelo site
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 document.getElementById('prev').onclick=()=>run(false);

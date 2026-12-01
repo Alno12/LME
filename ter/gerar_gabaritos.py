@@ -74,6 +74,12 @@ def gabarito(nome):
                     ab, fe = ws[i - 2], ws[i - 1]
                     if abs(ab['top'] - w['top']) < 4:
                         add('chk_' + nome, campo(pi, ab['x1'] + (fe['x0'] - ab['x1'] - 5.3) / 2, H - w['bottom'] + 2.2, 7, 8))
+            # "Autorizo ... anonimato. ( ) Sim ( ) Não": posição do X no "Não" (o usuário marca sempre Não)
+            for i, w in enumerate(ws):
+                if w['text'].startswith('Não') and i >= 5 and ws[i - 2]['text'] == '(' and ws[i - 1]['text'] == ')' \
+                        and ws[i - 3]['text'].startswith('Sim') and 'autoriza_nao' not in out['campos']:
+                    ab, fe = ws[i - 2], ws[i - 1]
+                    add('autoriza_nao', campo(pi, ab['x1'] + (fe['x0'] - ab['x1'] - 5.3) / 2, H - w['bottom'] + 2.2, 7, 8))
             # quadro final: rótulos
             for l in linhas(pg):
                 t, lb = l['text'], H - l['bottom'] + 1.5
