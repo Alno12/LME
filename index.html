@@ -64,10 +64,16 @@ fieldset.compacto label{margin-top:2px}
 select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg);font:inherit}
 .modonovo{display:inline-block;margin:2px 0 10px;padding:6px 12px;border-radius:999px;background:#fff8db;border:1px solid #f3e19a;color:#5c4a00;font-weight:600;font-size:.88rem;text-decoration:none}
 .modonovo:hover{background:#ffef9e}
+.invalido{border-color:var(--err)!important;background:#fff6f5!important}
+.dica-erro{color:var(--err);font-size:.78rem;margin-top:2px}
+.semter{background:#fff8db;border:1px solid #f3e19a;color:#5c4a00;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:.88rem}
+.semter a{color:#0a4f96;font-weight:600}
+#dlgConf::backdrop{background:rgba(0,0,0,.45)}
 </style>
 </head>
 <body>
 <main>
+<div id="rascunhoBar" style="display:none;background:#e8f1fb;border:1px solid #bcd8f5;color:#0a4f96;border-radius:10px;padding:10px 12px;margin-bottom:12px;gap:10px;align-items:center;flex-wrap:wrap"><span id="rascunhoTxt" style="flex:1;min-width:220px"></span><button type="button" class="pri" id="rascRec">Recuperar</button><button type="button" id="rascDesc">Descartar</button></div>
 <h1>Preenchedor de LME — CEAF 2026 <small id="versao" title="Ver histórico de versões" style="cursor:pointer;font-size:.6em;font-weight:500;color:var(--mut)"></small></h1>
 <a href="novo/" class="modonovo">✨ Experimentar o modo novo (beta) →</a>
 <p class="sub">Preencha os campos e gere o PDF do Laudo de Solicitação. Os dados do médico e do estabelecimento ficam salvos neste navegador; os do paciente, não.</p>
@@ -187,6 +193,7 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
 <fieldset><legend>Termo de Esclarecimento e Responsabilidade (TER)</legend>
  <p class="hint">Os TERs marcados saem no mesmo PDF, logo depois do LME, com paciente, CNS, médico, CRM, local e data preenchidos.</p>
  <div id="terLista" class="opts" style="flex-direction:column;gap:4px"></div>
+ <div id="terSemModelo"></div>
 </fieldset>
 
 <fieldset id="relDm2Box" style="display:none"><legend>Relatório médico específico — DM2 (dapagliflozina)</legend>
@@ -249,6 +256,12 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
  <div id="novLista" style="max-height:60vh;overflow:auto"></div>
  <div style="text-align:right;margin-top:10px"><button type="button" class="pri" id="novOk">Entendi</button></div>
 </dialog>
+<dialog id="dlgConf" style="max-width:600px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:16px 18px">
+ <h2 style="margin:0 0 6px;font-size:1.1rem">Conferência antes de gerar</h2>
+ <p class="hint" style="margin:0 0 8px">A farmácia costuma barrar estes pontos. Confira — você pode gerar mesmo assim.</p>
+ <ul id="confLista" style="margin:0 0 12px;padding-left:20px;max-height:50vh;overflow:auto"></ul>
+ <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" id="confVoltar">Voltar e corrigir</button><button type="button" class="pri" id="confGerar">Gerar mesmo assim</button></div>
+</dialog>
 <dialog id="dlgPrsdor" style="max-width:520px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:16px 18px">
  <h2 style="margin:0 0 8px;font-size:1.1rem">Programa Paraná Sem Dor?</h2>
  <p id="dlgPrsdorTxt" style="margin:0 0 12px"></p>
@@ -297,10 +310,10 @@ document.getElementById('limparTudo').onclick=()=>{
   try{localStorage.removeItem(KEY);}catch(e){}
   $('data').valueAsDate=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);
   document.getElementById('msg').textContent='';fecharPreview();
-  updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();resumoMedico();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);
+  updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();clearTimeout(tRasc);apagarRascunho();document.getElementById('rascunhoBar').style.display='none';resumoMedico();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);
 };
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
-  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='checkbox'&&!x.name)return;if(x.type==='radio'||x.type==='checkbox')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);dataHoje();};
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='checkbox'&&!x.name)return;if(x.type==='radio'||x.type==='checkbox')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();clearTimeout(tRasc);apagarRascunho();document.getElementById('rascunhoBar').style.display='none';fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);dataHoje();};
 
 function setRadio(n,v){const r=F.querySelector(`[name="${n}"][value="${v}"]`);if(r)r.checked=true;}
 document.getElementById('btnCola').onclick=()=>{
@@ -351,6 +364,13 @@ montarPresets('selUni',UNIDADES,'uni');montarPresets('selMed',MEDICOS,'med');res
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
+  {v:'1.15.0',data:'--/--/----',hora:'--:--',novidades:[
+    'Conferência antes de gerar: lista o que a farmácia costuma barrar (documento inválido, peso/altura estranhos, mês sem quantidade, CID fora do protocolo, data). Você pode gerar mesmo assim.',
+    'CNS e CPF conferidos pelo dígito verificador enquanto você digita (fica vermelho se estiver errado).',
+    'Novos TERs automáticos: Doença de Alzheimer, Oxibutinina e Epilepsia.',
+    'Medicamento sem TER automático: aviso com link para baixar o TER oficial da SESA-PR.',
+    'Rascunho recuperável: se a página fechar sem querer, ao abrir de novo aparece "Recuperar o LME em andamento?".',
+    'Testes automáticos no GitHub a cada mudança.']},
   {v:'1.14.0',data:'01/12/2026',hora:'15:51',novidades:[
     'Dados do médico sempre amarrados: ao escolher o médico, nome, CNS, CRM e UF são trocados juntos; médico cadastrado sai sempre com os dados do cadastro; CNS/CRM de um médico com o nome de outro bloqueia o PDF com aviso. CRM da Dra. Patricia (49.411-PR) cadastrado.',
     'Relatório médico específico de DM2 (dapagliflozina) preenchido e impresso junto com o LME e o TER quando o medicamento é dapagliflozina com CID E11: dados do paciente (com data de nascimento), CID, critérios de inclusão, exames (glicemia, HbA1c, TFG), justificativa e médico.']},
@@ -489,10 +509,14 @@ function atualizarTers(){
   ks.forEach(k=>{const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.value=k;c.checked=!terDesmarcado.has(k);
     c.onchange=()=>{if(c.checked)terDesmarcado.delete(k);else terDesmarcado.add(k);};l.append(c,document.createTextNode(' '+TERS[k].titulo));box.append(l);});
 }
+function atualizarSemTer(){const box=document.getElementById('terSemModelo');box.textContent='';
+  tersSemModelo(nomesMeds(),$('cid').value,modo()).forEach(t=>{const d=document.createElement('div');d.className='semter';
+    d.append('⚠ Sem TER automático para '+t.med.split('(')[0].trim()+'. ');const a=document.createElement('a');a.href=t.link;a.target='_blank';a.rel='noopener';
+    a.textContent=t.oficial?'⬇ Baixar o TER oficial (SESA-PR)':'Abrir a consulta da SESA-PR para baixar o TER';d.append(a,' — imprima e anexe ao LME.');box.append(d);});}
 function tersMarcados(){return [...document.querySelectorAll('#terLista input:checked')].map(c=>c.value);}
-for(let i=1;i<=6;i++)$('med'+i).addEventListener('input',atualizarTers);
-$('cid').addEventListener('input',atualizarTers);
-document.getElementById('cidOpts').addEventListener('change',atualizarTers);
+for(let i=1;i<=6;i++)$('med'+i).addEventListener('input',()=>{atualizarTers();atualizarSemTer();});
+$('cid').addEventListener('input',()=>{atualizarTers();atualizarSemTer();});
+document.getElementById('cidOpts').addEventListener('change',()=>{atualizarTers();atualizarSemTer();});
 atualizarCids();atualizarDocs();atualizarTers();
 // ---- frases rápidas da anamnese ----
 let PAC={sexo:'',idade:''};
@@ -647,6 +671,39 @@ function atualizarRelDM2(){const ap=relatoriosDe(nomesMeds(),$('cid').value,modo
   const id=+(PAC.idade||document.getElementById('lab_idade').value||0),sx=PAC.sexo||(F.querySelector('[name=lab_sexo]:checked')||{}).value;
   document.getElementById('relIdade').textContent=id&&sx?`(paciente ${sx==='F'?'mulher':'homem'}, ${id} anos: ${(sx==='F'?id>60:id>55)?'atende a idade':'não atende a idade'})`:'';}
 F.addEventListener('input',atualizarRelDM2);F.addEventListener('change',atualizarRelDM2);
+// ---- CNS/CPF: validação enquanto digita (só alerta) ----
+function marcarDoc(nome,ok,txt){const e=$(nome);if(!e)return;e.classList.toggle('invalido',!ok);let h=e.parentElement.querySelector('.dica-erro[data-de="'+nome+'"]');
+  if(!ok){if(!h){h=document.createElement('div');h.className='dica-erro';h.dataset.de=nome;e.insertAdjacentElement('afterend',h);}h.textContent=txt;}else if(h)h.remove();}
+function validarDocs(){const cp=$('cnspac').value.trim();marcarDoc('cnspac',!cp||cnsValido(cp),'CNS inválido — confira os números');
+  const cm=$('cnsmed').value.trim();marcarDoc('cnsmed',!cm||cnsValido(cm),'CNS inválido — confira os números');
+  const dn=$('docnum').value.trim(),tp=(F.querySelector('[name=doctipo]:checked')||{}).value;
+  marcarDoc('docnum',!dn||(tp==='0'?cpfValido(dn):tp==='1'?cnsValido(dn):true),tp==='0'?'CPF inválido — confira os números':'CNS inválido — confira os números');}
+F.addEventListener('input',e=>{if(['cnspac','cnsmed','docnum'].includes(e.target.name))validarDocs();});F.addEventListener('change',e=>{if(e.target.name==='doctipo')validarDocs();});
+// ---- conferência antes de gerar: lista os avisos; o médico decide se gera mesmo assim ----
+function confirmarConferencia(avisos){return new Promise(res=>{if(!avisos.length)return res(true);const dlg=document.getElementById('dlgConf'),ul=document.getElementById('confLista');ul.textContent='';
+  avisos.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.append(li);});
+  const fim=v=>{dlg.close();res(v);};document.getElementById('confGerar').onclick=()=>fim(true);document.getElementById('confVoltar').onclick=()=>fim(false);dlg.oncancel=()=>res(false);dlg.showModal();});}
+function avisosAntesDeGerar(){const falta=validar().map(v=>'Campo vazio: '+v);return falta.concat(conferenciaDe(coletar()));}
+// ---- rascunho: guarda o LME em andamento neste navegador (some ao gerar o PDF ou ao limpar) ----
+const RKEY='lme-rascunho-classico';let tRasc=0,rascPronto=false;
+function lerRascunho(){try{return JSON.parse(localStorage.getItem(RKEY)||'null');}catch(e){return null;}}
+function apagarRascunho(){try{localStorage.removeItem(RKEY);}catch(e){}}
+function salvarRascunho(){if(!rascPronto)return;const campos={};[...F.elements].forEach(e=>{if(!e.name||e.hasAttribute('data-keep'))return;
+    if(e.type==='radio'){if(e.checked)campos[e.name]=e.value;}else if(e.type==='checkbox')campos[e.name]=e.checked;else campos[e.name]=e.value;});
+  if(!(campos.nome||'').trim()&&!(campos.med1||'').trim()){apagarRascunho();return;}
+  const labs={};LABS.forEach(([id])=>labs[id]=document.getElementById(id).value);['lab_data','lab_idade'].forEach(id=>labs[id]=document.getElementById(id).value);
+  try{localStorage.setItem(RKEY,JSON.stringify({t:Date.now(),campos,labs,PAC}));}catch(e){}}
+F.addEventListener('input',()=>{clearTimeout(tRasc);tRasc=setTimeout(salvarRascunho,700);});F.addEventListener('change',()=>{clearTimeout(tRasc);tRasc=setTimeout(salvarRascunho,700);});
+function recuperarRascunho(r){const c=r.campos||{};
+  [...F.elements].forEach(e=>{if(!e.name||e.hasAttribute('data-keep')||!(e.name in c))return;if(e.type==='radio')e.checked=(c[e.name]===e.value);else if(e.type==='checkbox')e.checked=!!c[e.name];else e.value=c[e.name];});
+  Object.entries(r.labs||{}).forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.value=v;});PAC=r.PAC||PAC;
+  aplicarModelo();atualizarCids();atualizarDocs();atualizarTers();atualizarSemTer();montarFrases();updCnt();validarDocs();atualizarRelDM2();calcTFG();
+  document.getElementById('rascunhoBar').style.display='none';}
+(()=>{const r=lerRascunho();rascPronto=true;if(!r||!r.campos)return;if(Date.now()-r.t>7*864e5){apagarRascunho();return;}
+  const quando=new Date(r.t),hoje=new Date().toDateString()===quando.toDateString();
+  document.getElementById('rascunhoTxt').textContent='📝 Há um LME em andamento'+(r.campos.nome?' de '+r.campos.nome:'')+(r.campos.med1?' ('+r.campos.med1.split('(')[0].trim()+')':'')+', salvo '+(hoje?'hoje às ':'em '+quando.toLocaleDateString('pt-BR')+' às ')+quando.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Recuperar?';
+  const bar=document.getElementById('rascunhoBar');bar.style.display='flex';
+  document.getElementById('rascRec').onclick=()=>recuperarRascunho(r);document.getElementById('rascDesc').onclick=()=>{apagarRascunho();bar.style.display='none';};})();
 const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return e.value;return e.value.trim();};
 
 function validar(){
@@ -668,12 +725,14 @@ function nomeArquivo(prefixo){return nomeArquivoDe(coletar(),prefixo);}
 const msg=document.getElementById('msg');
 async function run(download,opts={}){
   const falta=opts.soChecklist?[]:validar(); msg.textContent=falta.length?'Atenção — campos obrigatórios vazios: '+falta.join(', '):'';
+  if(download&&!opts.soChecklist&&!(await confirmarConferencia(avisosAntesDeGerar())))return;
   try{
     const bytes=await gerar(opts); const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
     if(download){const fn=nomeArquivo(opts.soChecklist?'Checklist '+dadosChecklist().nomeTipo:'LME');
       const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
       if(dl){try{await dl.save({filename:fn,data:new Blob([bytes],{type:'application/pdf'})});}catch(e){if(e&&e.code!=='declined')msg.textContent='Não foi possível salvar: '+(e.message||e.code);}}
-      else{const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();}}
+      else{const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();}
+      if(!opts.soChecklist)apagarRascunho();}
     else{const f=document.getElementById('pv');f.src=url;f.style.display='block';document.getElementById('pvBar').style.display='flex';document.getElementById('pvBar').scrollIntoView({behavior:'smooth'});}
   }catch(e){msg.textContent='Erro: '+e.message;}
 }
@@ -681,6 +740,7 @@ document.getElementById('gen').onclick=()=>run(true);
 document.getElementById('btnChecklist').onclick=()=>run(false,{soChecklist:1});
 // Compartilhar (WhatsApp, e-mail...) pelo menu do próprio aparelho/navegador
 document.getElementById('share').onclick=async()=>{
+  if(!(await confirmarConferencia(avisosAntesDeGerar())))return;
   const falta=validar();msg.textContent=falta.length?'Atenção — campos obrigatórios vazios: '+falta.join(', '):'';
   try{const bytes=await gerar();const fn=nomeArquivo('LME');const file=new File([bytes],fn,{type:'application/pdf'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){

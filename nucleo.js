@@ -260,6 +260,48 @@ async function paginaRelDM2(doc,E,font,bold,D){
   const d=val('data');if(d){const [Y,M,Dd]=d.split('-');DT(`${Dd}/${M}/${Y}`,[[391.2,430.0],[432.9,471.7],[474.6,546.8]],768.5,9);}
 }
 
+// ---- TER que a ferramenta não preenche: link para baixar o modelo oficial (SESA-PR) ----
+const PAGINA_SESA='https://api.saude.pr.gov.br/governo-digital/farmacia/consulta';
+function tersSemModelo(nomes,cidAt,modelo){const out=[];
+  nomes.map(n=>String(n||'').trim()).filter(Boolean).forEach(nome=>{if(tersDe([nome],cidAt,modelo).length)return;
+    const {docs}=protocolosDe([nome],cidAt);let link='';
+    docs.forEach(d=>d.docs.forEach(x=>{if(!link&&/termo de esclarecimento/i.test(x.d)&&/^https:\/\/www\.documentador\.pr\.gov\.br\//.test(x.link||''))link=x.link;}));
+    out.push({med:nome,link:link||PAGINA_SESA,oficial:!!link});});
+  return out;}
+
+// ---- Validação de CNS e CPF (dígitos verificadores) ----
+function cnsValido(v){const d=soDig(v);if(d.length!==15||!/^[1-2789]/.test(d))return false;let s=0;for(let i=0;i<15;i++)s+=(+d[i])*(15-i);return s%11===0;}
+function cpfValido(v){const d=soDig(v);if(d.length!==11||/^(\d)\1{10}$/.test(d))return false;
+  const dv=n=>{let s=0;for(let i=0;i<n;i++)s+=(+d[i])*(n+1-i);const r=(s*10)%11;return r===10?0:r;};return dv(9)===+d[9]&&dv(10)===+d[10];}
+
+// ---- Conferência final (só alerta; não impede gerar) ----
+// Devolve a lista de avisos sobre o que a farmácia costuma barrar.
+function conferenciaDe(D){
+  const val=k=>vD(D,k),av=[];const P=D.modelo==='prsdor';
+  // documentos
+  if(val('cnspac')&&!cnsValido(val('cnspac')))av.push('CNS do paciente parece inválido (dígito verificador): '+val('cnspac'));
+  if(val('docnum')){if(val('doctipo')==='0'&&!cpfValido(val('docnum')))av.push('CPF do paciente (campo 21) parece inválido: '+val('docnum'));
+    if(val('doctipo')==='1'&&!cnsValido(val('docnum')))av.push('CNS do paciente (campo 21) parece inválido: '+val('docnum'));}
+  if(val('cnsmed')&&!cnsValido(val('cnsmed')))av.push('CNS do médico parece inválido: '+val('cnsmed'));
+  // peso e altura
+  const pe=numBR(val('peso')),al=numBR(val('altura'));
+  if(val('peso')&&!(pe>=2&&pe<=350))av.push('Peso fora do esperado: '+val('peso')+' kg');
+  if(val('altura')&&!(al>=40&&al<=230))av.push('Altura fora do esperado: '+val('altura')+' cm'+(al>0&&al<3?' (parece estar em metros)':''));
+  // medicamentos e quantidades
+  for(let i=1;i<=6;i++){const m=val('med'+i);if(!m)continue;const faltam=[1,2,3,4,5,6].filter(k=>!val(`q${i}_${k}`));
+    if(faltam.length===6)av.push(m.split('(')[0].trim()+': sem quantidade');
+    else if(faltam.length)av.push(m.split('(')[0].trim()+': falta quantidade no '+faltam.map(k=>k+'º').join(', ')+' mês');}
+  // CID x protocolo
+  const nomes=[1,2,3,4,5,6].map(i=>val('med'+i)).filter(Boolean);
+  if(!P&&val('cid')&&nomes.length){const {cids}=protocolosDe(nomes,val('cid'));if(cids.size&&!cids.has(val('cid').toUpperCase()))av.push('CID '+val('cid').toUpperCase()+' não está entre os aceitos no protocolo deste medicamento');}
+  // data da solicitação
+  if(val('data')){const hoje=new Date();hoje.setHours(0,0,0,0);const d=new Date(val('data')+'T00:00:00');
+    if(d>hoje)av.push('Data da solicitação no futuro');else if((hoje-d)/864e5>30)av.push('Data da solicitação tem mais de 30 dias');}
+  // TER sem modelo automático
+  tersSemModelo(nomes,val('cid'),D.modelo).forEach(t=>av.push('Sem TER automático para '+t.med.split('(')[0].trim()+': lembre de anexar o TER impresso à parte'));
+  return av;
+}
+
 // ---- Conferência dos dados do médico (nome, CNS, CRM e UF sempre do MESMO médico) ----
 // Médico cadastrado: CNS, CRM e UF vêm obrigatoriamente do cadastro dele.
 // CNS ou CRM de um médico cadastrado junto com o nome de outra pessoa: bloqueia (devolve o erro).
@@ -379,8 +421,9 @@ async function gerarPDF(D,opts={}){
     const src=await PDFDocument.load(await r.arrayBuffer());
     const pgs=await doc.copyPages(src,src.getPageIndices());pgs.forEach(p=>doc.addPage(p));
     // TER do Paraná Sem Dor: marca o(s) medicamento(s) escolhido(s) em "( ) codeína ( ) morfina ( ) metadona ( ) gabapentina"
+    // lista "( ) medicamento" do TER (Paraná Sem Dor, epilepsia...): marca o(s) medicamento(s) do LME
     const meds=[1,2,3,4,5,6].map(i=>semAc(val('med'+i)).replace(/^prsdor\s+/,''));
-    PRSDOR_MEDS.forEach(m=>{if(meds.some(x=>x.startsWith(m)))vTer['chk_'+m]='X';});
+    Object.keys(g.campos).filter(f=>f.startsWith('chk_')).forEach(f=>{const k=f.slice(4).replace(/_/g,' ');vTer[f]=meds.some(x=>x.startsWith(k))?'X':'';});
     Object.entries(g.campos).forEach(([f,c])=>E.texto(pgs[c.p],f==='local'&&g.localData?[vTer.local,vTer.data].filter(Boolean).join(', '):vTer[f],c.x,c.y,c.w,c.s));
   }
   for(const k of (D.relatorios||[]))if(k==='dm2')await paginaRelDM2(doc,E,font,bold,D);

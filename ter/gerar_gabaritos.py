@@ -15,6 +15,8 @@ TERS = {
     'clopidogrel':  {'titulo': 'TER Clopidogrel', 'protocolos': ['antiplaquetaria']},
     'asma':         {'titulo': 'TER Asma', 'protocolos': ['asma']},
     'prsdor':       {'titulo': 'TER Programa Paraná Sem Dor (codeína, morfina, metadona, gabapentina)', 'protocolos': ['parana sem dor']},
+    'alzheimer':    {'titulo': 'TER Doença de Alzheimer', 'protocolos': ['alzheimer']},
+    'oxibutinina':  {'titulo': 'TER Oxibutinina (Nota Técnica)', 'protocolos': ['oxibutinina']},
 }
 
 
@@ -122,11 +124,29 @@ def gabarito(nome):
     return out
 
 
+# TERs digitalizados (imagem, sem texto pesquisável): posições medidas sobre a página (coordenadas PDF)
+def _c(p, x, y, w, s=9): return {'p': p, 'x': x, 'y': y, 'w': w, 's': s}
+H_EPI = 842
+EPI_MEDS = [('acido valproico', 313), ('carbamazepina', 324.3), ('clobazam', 336.7), ('clonazepam', 347.3), ('etossuximida', 362),
+            ('fenitoina', 372.7), ('fenobarbital', 384), ('gabapentina', 399.3), ('levetiracetam', 411.3), ('lamotrigina', 422),
+            ('topiramato', 436.7), ('primidona', 448), ('vigabatrina', 460.7)]
+MANUAIS = {
+    'epilepsia': {'titulo': 'TER Epilepsia', 'protocolos': ['epilepsia'], 'arquivo': 'epilepsia.pdf', 'campos': dict({
+        'paciente_eu': _c(0, 106, H_EPI - 273, 230, 10), 'medico_linha': _c(0, 66, H_EPI - 348.5, 165, 10),
+        'local': _c(1, 96, H_EPI - 489, 175), 'data': _c(1, 280, H_EPI - 491.5, 120), 'nome': _c(1, 152, H_EPI - 503, 310),
+        'cns': _c(1, 183, H_EPI - 517, 280), 'responsavel': _c(1, 190, H_EPI - 529, 270), 'medico': _c(1, 157, H_EPI - 593, 200),
+        'crm': _c(1, 366, H_EPI - 595.5, 15.5, 7), 'uf': _c(1, 402, H_EPI - 595.5, 20, 8.5), 'data_medico': _c(1, 268, H_EPI - 648, 90),
+        'autoriza_nao': _c(1, 356.35, H_EPI - 291.6, 7, 8)},
+        **{'chk_' + n.replace(' ', '_'): _c(1, 105 - (y - 313) * 0.022 - 2.65, H_EPI - (y + 2.9), 7, 8) for n, y in EPI_MEDS})},
+}
+
 res = {}
 for k, v in TERS.items():
     g = gabarito(k); g.update(v); res[k] = g
     faltam = [c for c in ['paciente_eu', 'medico_linha', 'local', 'data', 'nome', 'cns', 'responsavel', 'medico', 'crm', 'uf', 'data_medico'] if c not in g['campos']]
     print(k, len(g['campos']), 'campos', ('FALTAM: ' + ', '.join(faltam)) if faltam else 'ok')
+res.update(MANUAIS)
+for k in MANUAIS: print(k, len(MANUAIS[k]['campos']), 'campos (manual)')
 open('ter/ters.js', 'w', encoding='utf-8').write(
     '// Gerado por ter/gerar_gabaritos.py — posição dos campos de cada TER (coordenadas PDF, origem embaixo à esquerda).\n'
     'window.TERS=' + json.dumps(res, ensure_ascii=False) + ';\n')

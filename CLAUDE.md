@@ -40,3 +40,9 @@
 - Antes de publicar: comparar PDFs do clássico com a referência (pixel a pixel) e o mesmo cenário nos dois modos.
 - Dados do médico sempre amarrados (nome, CNS, CRM, UF do MESMO médico): médico cadastrado (MEDICOS em `nucleo.js`) sai sempre
   com os dados do cadastro; CNS/CRM de um cadastrado com nome de outro bloqueia o PDF (`conferirMedico`). Testar com `t28/t29`.
+
+## Testes automáticos (desde a v1.15.0)
+- `testes/rodar.js` (pacientes fictícios em `testes/fixtures/`) roda no GitHub Actions a cada push (`.github/workflows/testes.yml`).
+- Antes de enviar para a `main`, conferir que o commit da branch de desenvolvimento está ✓ no GitHub
+  (`gh api repos/Alno12/LME/commits/<sha>/check-runs`). Rodar localmente: `node testes/rodar.js`.
+- Nunca colocar dados de pacientes reais em `testes/` (o repositório guarda tudo).

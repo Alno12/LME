@@ -1,0 +1,98 @@
+// =====================================================================================
+// Testes automáticos do Preenchedor de LME (rodam no GitHub a cada mudança e localmente).
+// Uso: node testes/rodar.js       (precisa de: npm i playwright && npx playwright install chromium; pdftotext)
+// Usa só pacientes FICTÍCIOS (testes/fixtures). Sai com código 1 se alguma verificação falhar.
+// =====================================================================================
+const http=require('http'),fs=require('fs'),path=require('path'),{execFileSync}=require('child_process');
+const {chromium}=require('playwright');
+const RAIZ=path.join(__dirname,'..'),PORTA=8799,BASE=`http://localhost:${PORTA}/`;
+const TIPOS={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.pdf':'application/pdf','.json':'application/json','.png':'image/png','.webmanifest':'application/manifest+json'};
+const fixture=n=>fs.readFileSync(path.join(__dirname,'fixtures',n),'utf8');
+const MED_ALNO={cnes:'7826117',estab:'USF Jardim Zeballos',medico:'ALNO POIARES VIEIRA',cnsmed:'704107127001673',crm:'49410',ufcrm:'PR',cidade:'Guaíra - PR'};
+const MED_PAT={cnes:'2783576',estab:'USF Vila Alta',medico:'PATRICIA RODRIGUES MELO',cnsmed:'700505194792654',crm:'49411',ufcrm:'PR',cidade:'Guaíra - PR'};
+let falhas=0,ok=0;
+function confere(cond,nome,detalhe){if(cond){ok++;console.log('  ✓',nome);}else{falhas++;console.log('  ✗',nome,detalhe!==undefined?'→ '+JSON.stringify(detalhe):'');}}
+function textoPDF(buf){const f=path.join(require('os').tmpdir(),'lme-teste-'+Date.now()+Math.random()+'.pdf');fs.writeFileSync(f,buf);try{return execFileSync('pdftotext',['-layout',f,'-']).toString();}finally{fs.unlinkSync(f);}}
+
+const servidor=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u.endsWith('/'))u+='index.html';const f=path.join(RAIZ,u);
+  if(!f.startsWith(RAIZ)||!fs.existsSync(f)){r.writeHead(404);return r.end();}r.writeHead(200,{'Content-Type':TIPOS[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+
+(async()=>{await new Promise(r=>servidor.listen(PORTA,r));const b=await chromium.launch();
+try{
+  async function pagina(url,med,extra={}){const p=await b.newPage({acceptDownloads:true});const erros=[];p.on('pageerror',e=>erros.push(e.message));p.on('dialog',d=>d.accept());
+    await p.goto(BASE+url);await p.evaluate(([m,x])=>{localStorage.clear();if(typeof VERSAO!=='undefined')localStorage.setItem('lme-versao-vista',VERSAO);if(m)localStorage.setItem('lme-medico',JSON.stringify(m));Object.entries(x).forEach(([k,v])=>localStorage.setItem(k,v));},[med,extra]);
+    await p.reload();await p.waitForTimeout(400);p._erros=erros;return p;}
+  // PDF gerado direto pelo núcleo (sem clicar)
+  const pdfDe=(p,D)=>p.evaluate(async D=>Array.from(await gerarPDF(D)),D).then(a=>Buffer.from(a));
+
+  console.log('\n1. Leitura do prontuário (modo clássico, 4 formatos de colagem)');
+  for(const [fx,esp] of [['medico_at.txt',{nome:'ANA TESTE DA SILVA',mae:'BEATRIZ TESTE DA SILVA',peso:'67',altura:'156'}],['enfermagem_at.txt',{nome:'JOAO FICTICIO PEREIRA',peso:'107',altura:'157'}],['so_agendada.txt',{nome:'PEDRO EXEMPLO SOUZA',peso:'81',altura:'160'}]]){
+    const base=fixture(fx);
+    for(const [fmt,t] of Object.entries({original:base,espacos:base.replace(/\t/g,' '),linhas:base.replace(/\t+/g,'\n')})){
+      const p=await pagina('index.html',MED_PAT);await p.fill('#cola',t);await p.click('#btnCola');
+      const v={};for(const k of ['nome','mae','peso','altura','medico','cnsmed','crm','tel1'])v[k]=await p.inputValue(`[name=${k}]`);
+      const okc=Object.entries(esp).every(([k,x])=>v[k]===x);
+      confere(okc,`${fx} (${fmt}): paciente, peso e altura`,v);
+      confere(v.medico==='PATRICIA RODRIGUES MELO'&&v.cnsmed==='700505194792654'&&v.crm==='49411',`${fx} (${fmt}): médico continua o do card (não vem do prontuário)`,v);
+      confere(v.tel1==='',`${fx} (${fmt}): telefone não é preenchido`,v.tel1);
+      await p.close();}}
+
+  console.log('\n2. Núcleo: CIDs, TERs, validações e médico amarrado');
+  {const p=await pagina('index.html',MED_ALNO);
+    const r=await p.evaluate(()=>{const meds={'Dapagliflozina 10 mg (comprimido)':'E11.9','Atorvastatina 20 mg (comprimido)':'E78.0','Clopidogrel 75 mg (comprimido)':'I21.0','Ciprofibrato 100 mg (comprimido)':'E78.1',
+        'Fenofibrato 200 mg (cápsula)':'E78.1','Mesalazina 500 mg (comprimido)':'K51.0','Codeína 30 mg (comprimido)':'R52.1','Oxibutinina 5mg (comprimido)':'N39.4','Formoterol 6mcg + Budesonida 200 mcg (cápsula inalante)':'J45.0','Gabapentina 400 mg (cápsula)':'G40.0'};
+      return Object.entries(meds).map(([m,c])=>({m,c,tem:protocolosDe([m],'').cids.has(c)}));});
+    r.forEach(x=>confere(x.tem,`CID ${x.c} aceito para ${x.m}`));
+    const ters=await p.evaluate(()=>({dapa:tersDe(['Dapagliflozina 10 mg (comprimido)'],'E11.9','ceaf'),ator:tersDe(['Atorvastatina 20 mg (comprimido)'],'E78.0','ceaf'),clop:tersDe(['Clopidogrel 75 mg (comprimido)'],'I21.0','ceaf'),
+      asma:tersDe(['Formoterol 6mcg + Budesonida 200 mcg (cápsula inalante)'],'J45.0','ceaf'),epi:tersDe(['Gabapentina 400 mg (cápsula)'],'G40.0','ceaf'),alz:tersDe(['Donepezila 10 mg (comprimido)'],'G30.0','ceaf'),
+      oxi:tersDe(['Oxibutinina 5mg (comprimido)'],'N39.4','ceaf'),prs:tersDe(['Codeína 30 mg (comprimido)'],'R52.1','prsdor'),rel:relatoriosDe(['Dapagliflozina 10 mg (comprimido)'],'E11.9','ceaf')}));
+    [['dapa','dm2'],['ator','dislipidemia'],['clop','clopidogrel'],['asma','asma'],['epi','epilepsia'],['alz','alzheimer'],['oxi','oxibutinina'],['prs','prsdor'],['rel','dm2']].forEach(([k,e])=>confere((ters[k]||[]).includes(e),`TER/relatório "${e}" para ${k}`,ters[k]));
+    const v=await p.evaluate(()=>({c1:cnsValido('704107127001673'),c2:cnsValido('704107127001674'),p1:cpfValido('526.018.159-06'),p2:cpfValido('526.018.159-07'),f:fmtCID('m199'),
+      ldl:friedewald(238,40,128),tfg:Math.round(tfgCKDEPI(1.0,60,'M'))}));
+    confere(v.c1&&!v.c2,'CNS: válido aceito, inválido recusado',v);confere(v.p1&&!v.p2,'CPF: válido aceito, inválido recusado',v);
+    confere(v.f==='M19.9','CID formatado (m199 → M19.9)',v.f);confere(v.ldl===172,'LDL por Friedewald',v.ldl);confere(v.tfg===86,'TFG CKD-EPI 2021',v.tfg);
+    const m=await p.evaluate(()=>{const a={medico:'Patricia Rodrigues Melo',cnsmed:'704107127001673',crm:'49410',ufcrm:'SP'};const e1=conferirMedico(a);
+      const b={medico:'FULANO DE TAL',cnsmed:'704107127001673',crm:'1'};const e2=conferirMedico(b);return {a,e1,e2};});
+    confere(!m.e1&&m.a.cnsmed==='700505194792654'&&m.a.crm==='49411'&&m.a.ufcrm==='PR','médico cadastrado sai com os dados do cadastro',m);
+    confere(!!m.e2,'CNS de um médico com o nome de outro: bloqueia',m.e2);
+    await p.close();}
+
+  console.log('\n3. Geração de PDF: todos os TERs, relatório, Paraná Sem Dor');
+  {const p=await pagina('index.html',MED_ALNO);
+    const base={nome:'ANA TESTE DA SILVA',mae:'BEATRIZ TESTE',cnspac:'718609139099603',peso:'67',altura:'156',...MED_ALNO,data:'2026-12-01',modelo:'ceaf',checklist:{secoes:[]},anamnese:'Paciente feminina, 76 anos\nlinha 2',trat:'0',incapaz:'0'};
+    const ters=await p.evaluate(()=>Object.keys(TERS));
+    for(const k of ters){try{const t=textoPDF(await pdfDe(p,{...base,med1:'Atorvastatina 20 mg (comprimido)',cid:'E78.0',ters:[k],modelo:k==='prsdor'?'prsdor':'ceaf'}));
+      confere(/ANA TESTE DA SILVA/.test(t)&&/49410/.test(t),`TER ${k}: gera com paciente e CRM`);}catch(e){confere(false,`TER ${k}: gera sem erro`,e.message);}}
+    const t=textoPDF(await pdfDe(p,{...base,med1:'Dapagliflozina 10 mg (comprimido)',cid:'E11.9',ters:['dm2'],relatorios:['dm2'],lab_hba1c:'8,1',lab_data:'10/2026',nasc:'10/03/1950'}));
+    confere(/RELAT[ÓO]RIO M[ÉE]DICO ESPEC[ÍI]FICO/.test(t)&&/8,1%/.test(t),'relatório DM2 preenchido');
+    const pr=textoPDF(await pdfDe(p,{...base,modelo:'prsdor',med1:'Codeína 30 mg (comprimido)',pcid:'R52.1',cidsec1:'M54.5',dor30:'sim',eva:'7',ters:['prsdor']}));
+    confere(/M54\.5/.test(pr),'LME do Paraná Sem Dor com CID secundário');
+    let erro='';try{await pdfDe(p,{...base,med1:'Atorvastatina 20 mg (comprimido)',medico:'FULANO DE TAL',cnsmed:'704107127001673'});}catch(e){erro=e.message;}
+    confere(/não conferem/.test(erro),'PDF bloqueado com nome de um médico e CNS de outro',erro);
+    confere(!p._erros.length,'modo clássico sem erros de JavaScript',p._erros);await p.close();}
+
+  console.log('\n4. Os dois modos geram o mesmo PDF');
+  {const txt=fixture('medico_at.txt');
+    const c=await pagina('index.html',MED_ALNO,{'lme-editavel':'0'});await c.fill('#cola',txt);await c.click('#btnCola');await c.fill('[name=data]','2026-12-01');
+    await c.fill('[name=med1]','Atorvastatina 20 mg (comprimido)');await c.fill('[name=q1_1]','30');await c.check('#cidOpts input[value="E78.0"]');
+    await c.fill('[name=anamnese]','Paciente feminina, 76 anos, diabética');await c.check('[name=incapaz][value="0"]');await c.check('[name=trat][value="0"]');
+    const tc=textoPDF(await c.evaluate(async()=>Array.from(await gerar())).then(a=>Buffer.from(a)));
+    const n=await pagina('novo/',MED_ALNO,{'lme-editavel':'0'});await n.fill('#cola',txt);await n.dispatchEvent('#cola','change');await n.click('[data-seg="incapaz"] button[data-v="0"]');
+    await n.click('.step[data-ir="2"]');await n.click('#fav button:has-text("Atorvastatina 20")');await n.fill('.qty input','30');await n.click('#cids .cid:has-text("E78.0")');
+    await n.evaluate(()=>{const t=document.querySelector('[name=anamnese]');t.value='Paciente feminina, 76 anos, diabética';t.dispatchEvent(new Event('input',{bubbles:true}));});
+    await n.click('[data-seg="trat"] button[data-v="0"] >> nth=0');await n.click('.step[data-ir="3"]');await n.fill('[name=data]','2026-12-01');
+    const tn=textoPDF(await n.evaluate(async()=>Array.from(await gerarPDF(coletar()))).then(a=>Buffer.from(a)));
+    const norm=t=>t.replace(/\s+/g,' ').trim();
+    confere(norm(tc)===norm(tn),'texto do PDF idêntico nos dois modos',norm(tc)===norm(tn)?'':{classico:norm(tc).slice(0,200),novo:norm(tn).slice(0,200)});
+    confere(!n._erros.length,'modo novo sem erros de JavaScript',n._erros);await c.close();await n.close();}
+
+  console.log('\n5. Conferência e rascunho');
+  {const p=await pagina('index.html',MED_ALNO);await p.fill('#cola',fixture('medico_at.txt'));await p.click('#btnCola');
+    await p.fill('[name=med1]','Mesalazina 500 mg (comprimido)');await p.fill('[name=q1_1]','60');await p.fill('[name=q1_3]','');await p.fill('[name=docnum]','526.018.159-07');
+    const av=await p.evaluate(()=>conferenciaDe(coletar()));
+    confere(av.some(x=>/CPF/.test(x))&&av.some(x=>/3º mês/.test(x))&&av.some(x=>/Sem TER/.test(x)),'conferência aponta CPF inválido, mês sem quantidade e TER ausente',av);
+    await p.waitForTimeout(1000);await p.reload();await p.waitForTimeout(300);confere(await p.isVisible('#rascunhoBar'),'rascunho oferecido ao reabrir');
+    await p.click('#rascRec');confere((await p.inputValue('[name=med1]')).startsWith('Mesalazina'),'rascunho recuperado');await p.close();}
+}catch(e){falhas++;console.log('ERRO no roteiro de testes:',e.stack);}
+await b.close();servidor.close();
+console.log(`\nResultado: ${ok} verificações ok, ${falhas} falha(s).`);process.exit(falhas?1:0);})();

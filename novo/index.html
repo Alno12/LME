@@ -123,6 +123,11 @@ section[data-step]{display:none}section[data-step].on{display:block}
 dialog{border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:560px;width:calc(100% - 32px)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 .msg{font-size:12.5px;color:var(--err);margin-top:6px;min-height:1em}
+.invalido{border-color:var(--err)!important;background:#fff6f5!important}
+.dica-erro{color:var(--err);font-size:11.5px;margin-top:2px}
+.semter{background:#fff8db;border:1px solid #f3e19a;color:#5c4a00;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12.5px}
+.semter a{color:#0a4f96;font-weight:600}
+#rasc{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:var(--acc2);border:1px solid #bcd8f5;color:#0a4f96;border-radius:12px;padding:10px 12px;margin:12px 16px 0}
 @media (max-width:1100px){
  .wrap{grid-template-columns:1fr;padding:10px 10px 90px}
  .direita{display:none}.direita.aberta{display:block;position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:10px}
@@ -157,6 +162,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
  <div class="tipo">Tipo de LME <span class="seg" data-seg="modelo"><button type="button" data-v="ceaf" class="on">CEAF</button><button type="button" data-v="prsdor">Paraná Sem Dor</button></span></div>
 </nav>
 
+<div id="rasc"><span id="rascTxt" style="flex:1;min-width:220px"></span><button type="button" class="btn pri" id="rascRec" style="flex:none">Recuperar</button><button type="button" class="btn" id="rascDesc">Descartar</button></div>
 <form id="f" autocomplete="off" onsubmit="return false">
 <div class="wrap">
 <div>
@@ -280,6 +286,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="card">
    <h3>O que vai no PDF</h3>
    <div class="grid g3" id="opcoes"></div>
+   <div id="semTer"></div>
    <div class="grid g4" style="margin-top:10px"><div><label class="l">16 · Data da solicitação</label><input name="data" type="date"></div></div>
   </div>
   <div class="card">
@@ -332,6 +339,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div><label class="l">Cidade - UF (TER)</label><input id="m_cidade" placeholder="Guaíra - PR"></div>
  </div>
  <div style="display:flex;justify-content:flex-end;margin-top:14px"><button type="button" class="btn pri" id="medOk" style="flex:none">Pronto</button></div>
+</dialog>
+<dialog id="dlgConf">
+ <h3 style="margin:0 0 6px">Conferência antes de gerar</h3>
+ <p class="hint" style="margin:0 0 8px">A farmácia costuma barrar estes pontos. Confira — você pode gerar mesmo assim.</p>
+ <ul id="confLista" style="margin:0 0 12px;padding-left:20px;max-height:50vh;overflow:auto;font-size:13px"></ul>
+ <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn" id="confVoltar">Voltar e corrigir</button><button type="button" class="btn pri" id="confGerar" style="flex:none">Gerar mesmo assim</button></div>
 </dialog>
 <dialog id="dlgPrsdor">
  <h3 style="margin:0 0 8px">Programa Paraná Sem Dor?</h3>
@@ -591,7 +604,7 @@ function pintarRevisao(){const D=coletar();const nomes=st.meds.map(m=>m.nome);
     const t=document.createElement('span');const b=document.createElement('b');b.textContent=tit;const s=document.createElement('div');s.className='hint';s.textContent=sub;t.append(b,s);l.append(c,t);op.append(l);};
   const todosTers=tersDe(nomes,D.cid,st.modelo);
   todosTers.forEach(k=>opt(!st.terOff.has(k),TERS[k].titulo,'TER preenchido, "Não" marcado na autorização',v=>{v?st.terOff.delete(k):st.terOff.add(k);}));
-  if(!todosTers.length){const p=document.createElement('div');p.className='hint';p.textContent='Nenhum TER disponível para este medicamento.';op.append(p);}
+  pintarSemTer(D);
   if(relatoriosDe(nomes,D.cid,st.modelo).length)opt($('rel_incluir').checked,'Relatório específico DM2','paciente, critérios, exames e justificativa',v=>{$('rel_incluir').checked=v;});
   opt(localStorage.getItem('lme-editavel')!=='0','PDF editável','corrigir no Chrome/Acrobat',v=>{try{localStorage.setItem('lme-editavel',v?'1':'0');}catch(e){}});
   opt(!!st.incluirChecklist,'Checklist junto','1 folha a mais com os documentos',v=>st.incluirChecklist=v);
@@ -606,12 +619,46 @@ function pintarRevisao(){const D=coletar();const nomes=st.meds.map(m=>m.nome);
   const f=document.createElement('div');f.className='hint';f.style.marginTop='6px';f.textContent='Fonte: consulta de medicamentos da SESA-PR'+(window.SESA&&SESA.data?' ('+SESA.data+')':'');box.append(f);}
 document.querySelector('[data-seg="tiposol"]').addEventListener('click',()=>setTimeout(pintarRevisao,0));
 
+// ---------- CNS/CPF: validação enquanto digita (só alerta) ----------
+function marcarDoc(e,ok,txt){if(!e)return;e.classList.toggle('invalido',!ok);let h=e.parentElement.querySelector('.dica-erro');
+  if(!ok){if(!h){h=document.createElement('div');h.className='dica-erro';e.insertAdjacentElement('afterend',h);}h.textContent=txt;}else if(h)h.remove();}
+function validarDocs(){const cp=$('cnspac').value.trim();marcarDoc($('cnspac'),!cp||cnsValido(cp),'CNS inválido — confira os números');
+  const dn=$('docnum').value.trim(),tp=segVal('doctipo');marcarDoc($('docnum'),!dn||(tp==='0'?cpfValido(dn):tp==='1'?cnsValido(dn):true),tp==='0'?'CPF inválido — confira os números':'CNS inválido — confira os números');
+  const cm=el('m_cnsmed').value.trim();marcarDoc(el('m_cnsmed'),!cm||cnsValido(cm),'CNS inválido — confira os números');}
+F.addEventListener('input',e=>{if(['cnspac','docnum'].includes(e.target.name))validarDocs();});el('m_cnsmed').addEventListener('input',validarDocs);
+document.querySelector('[data-seg="doctipo"]').addEventListener('click',()=>setTimeout(validarDocs,0));
+// ---------- conferência antes de gerar ----------
+function confirmarConferencia(avisos){return new Promise(res=>{if(!avisos.length)return res(true);const dlg=el('dlgConf'),ul=el('confLista');ul.textContent='';
+  avisos.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.append(li);});
+  const fim=v=>{dlg.close();res(v);};el('confGerar').onclick=()=>fim(true);el('confVoltar').onclick=()=>fim(false);dlg.oncancel=()=>res(false);dlg.showModal();});}
+function avisosAntesDeGerar(D){return pendencias(D).filter(x=>!x.ok).map(x=>'Falta: '+x.t).concat(conferenciaDe(D));}
+// ---------- TER sem modelo automático ----------
+function pintarSemTer(D){const box=el('semTer');if(!box)return;box.textContent='';
+  tersSemModelo(st.meds.map(m=>m.nome),D.cid,st.modelo).forEach(t=>{const d=document.createElement('div');d.className='semter';d.append('⚠ Sem TER automático para '+t.med.split('(')[0].trim()+'. ');
+    const a=document.createElement('a');a.href=t.link;a.target='_blank';a.rel='noopener';a.textContent=t.oficial?'⬇ Baixar o TER oficial (SESA-PR)':'Abrir a consulta da SESA-PR para baixar o TER';d.append(a,' — imprima e anexe.');box.append(d);});}
+// ---------- rascunho (LME em andamento, só neste navegador) ----------
+const RKEY='lme-rascunho-novo';let tRasc=0,rascPronto=false;
+function apagarRascunho(){try{localStorage.removeItem(RKEY);}catch(e){}}
+function salvarRascunho(){if(!rascPronto)return;const campos={};[...F.elements].forEach(x=>{if(!x.name)return;campos[x.name]=x.type==='checkbox'?x.checked:x.value;});
+  if(!(campos.nome||'').trim()&&!st.meds.length){apagarRascunho();return;}
+  const labs={};LABS.forEach(([id])=>labs[id]=el(id).value);labs.lab_data=el('lab_data').value;
+  try{localStorage.setItem(RKEY,JSON.stringify({t:Date.now(),campos,labs,seg:st.seg,meds:st.meds,modelo:st.modelo,terOff:[...st.terOff],incluirChecklist:!!st.incluirChecklist,passo:st.passo}));}catch(e){}}
+function agendarRascunho(){clearTimeout(tRasc);tRasc=setTimeout(salvarRascunho,700);}
+F.addEventListener('input',agendarRascunho);F.addEventListener('change',agendarRascunho);document.addEventListener('click',e=>{if(e.target.closest('.seg,.fv,.cid,.ch,.qty,.rm,#bOutro'))agendarRascunho();});
+function recuperarRascunho(r){const c=r.campos||{};[...F.elements].forEach(x=>{if(!x.name||!(x.name in c))return;if(x.type==='checkbox')x.checked=!!c[x.name];else x.value=c[x.name];});
+  Object.entries(r.labs||{}).forEach(([id,v])=>{const e=el(id);if(e)e.value=v;});
+  st.meds=r.meds||[];st.terOff=new Set(r.terOff||[]);st.incluirChecklist=!!r.incluirChecklist;Object.entries(r.seg||{}).forEach(([k,v])=>setSeg(k,v,true));
+  trocarModelo(r.modelo||'ceaf');if((r.modelo||'ceaf')==='prsdor'){}aoMudar('incapaz');aoMudar('trat');pintarMeds();montarFrases();validarDocs();el('rasc').style.display='none';irPara(r.passo||1);atualizar();}
+(()=>{let r=null;try{r=JSON.parse(localStorage.getItem(RKEY)||'null');}catch(e){}rascPronto=true;if(!r||!r.campos)return;if(Date.now()-r.t>7*864e5){apagarRascunho();return;}
+  const q=new Date(r.t),hoje=new Date().toDateString()===q.toDateString();
+  el('rascTxt').textContent='📝 Há um LME em andamento'+(r.campos.nome?' de '+r.campos.nome:'')+((r.meds||[])[0]?' ('+r.meds[0].nome.split('(')[0].trim()+')':'')+', salvo '+(hoje?'hoje às ':'em '+q.toLocaleDateString('pt-BR')+' às ')+q.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Recuperar?';
+  el('rasc').style.display='flex';el('rascRec').onclick=()=>recuperarRascunho(r);el('rascDesc').onclick=()=>{apagarRascunho();el('rasc').style.display='none';};})();
 // ---------- ações ----------
 async function pdfAtual(){const D=coletar();return {D,bytes:await gerarPDF(D),nome:nomeArquivoDe(D,'LME')};}
 function avisar(t){el('msg').textContent=t;el('msg3').textContent=t;}
-async function baixar(){try{const {D,bytes,nome}=await pdfAtual();const falta=pendencias(D).filter(x=>!x.ok).map(x=>x.t);avisar(falta.length?'Atenção — falta: '+falta.join(', '):'');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=nome;document.body.append(a);a.click();a.remove();}catch(e){avisar('Erro: '+e.message);}}
-async function compartilhar(){try{const {bytes,nome}=await pdfAtual();const file=new File([bytes],nome,{type:'application/pdf'});
+async function baixar(){try{if(!(await confirmarConferencia(avisosAntesDeGerar(coletar()))))return;const {D,bytes,nome}=await pdfAtual();const falta=pendencias(D).filter(x=>!x.ok).map(x=>x.t);avisar(falta.length?'Atenção — falta: '+falta.join(', '):'');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=nome;document.body.append(a);a.click();a.remove();clearTimeout(tRasc);apagarRascunho();}catch(e){avisar('Erro: '+e.message);}}
+async function compartilhar(){try{if(!(await confirmarConferencia(avisosAntesDeGerar(coletar()))))return;const {bytes,nome}=await pdfAtual();const file=new File([bytes],nome,{type:'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:nome.replace(/\.pdf$/,'')});}catch(e){if(e.name!=='AbortError')throw e;}}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=nome;document.body.append(a);a.click();a.remove();avisar('Este navegador não compartilha arquivos direto. O PDF foi baixado: anexe no WhatsApp ou no e-mail.');}}catch(e){avisar('Erro ao compartilhar: '+e.message);}}
 async function imprimir(){try{const {bytes}=await pdfAtual();const w=window.open(URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),'_blank');if(!w)avisar('Permita pop-ups para imprimir, ou use Baixar.');}catch(e){avisar('Erro: '+e.message);}}
@@ -625,7 +672,7 @@ function proximoPaciente(){if(!confirm('Limpar os dados do paciente? (o médico 
   [...F.elements].forEach(x=>{if(!x.name||x.name==='data')return;if(x.type==='checkbox')x.checked=x.defaultChecked;else if(x.tagName==='INPUT'||x.tagName==='TEXTAREA')x.value='';});relTocado.clear();
   LABS.forEach(([id])=>{el(id).value='';delete el(id).dataset.manual;});el('lab_data').value='';
   Object.keys(st.seg).forEach(k=>setSeg(k,'',true));setSeg('tiposol','nova',true);st.meds=[];st.terOff.clear();st.jaPerguntado.clear();st.incluirChecklist=false;
-  el('lido').classList.remove('on');dataHoje();trocarModelo('ceaf');pintarMeds();montarFrases();avisar('');aoMudar('incapaz');aoMudar('trat');irPara(1);}
+  el('lido').classList.remove('on');clearTimeout(tRasc);apagarRascunho();el('rasc').style.display='none';[...document.querySelectorAll('.dica-erro')].forEach(x=>x.remove());[...document.querySelectorAll('.invalido')].forEach(x=>x.classList.remove('invalido'));dataHoje();trocarModelo('ceaf');pintarMeds();montarFrases();avisar('');aoMudar('incapaz');aoMudar('trat');irPara(1);}
 el('bOutro').onclick=outroMedicamento;el('bProx').onclick=proximoPaciente;el('btnNovo').onclick=proximoPaciente;
 
 // ---------- início ----------

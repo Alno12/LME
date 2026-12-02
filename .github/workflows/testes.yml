@@ -1,0 +1,22 @@
+# Roda os testes automáticos (testes/rodar.js) a cada envio ao GitHub.
+# Se algum falhar, o commit fica marcado com ✗ e a versão NÃO deve ir para a main (regra do projeto).
+name: Testes do Preenchedor de LME
+on:
+  push:
+  pull_request:
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Instalar dependências (Playwright + pdftotext)
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y poppler-utils
+      - name: Rodar os testes
+        run: node testes/rodar.js
