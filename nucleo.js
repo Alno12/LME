@@ -101,6 +101,13 @@ function terDoProtocolo(pc){const n=semAc(pc);return Object.keys(window.TERS||{}
 
 const PCID_DESC={'R52.1':'DOR CRÔNICA INTRATÁVEL','R52.2':'OUTRA DOR CRÔNICA'};
 
+// Medicamentos mais usados (chips nos dois modos): [rótulo, nome na lista oficial]
+const MEDS_FAVORITOS=[['Atorvastatina 40','Atorvastatina 40 mg (comprimido)'],['Clopidogrel 75','Clopidogrel 75 mg (comprimido)'],
+  ['Alenia 12/400','Formoterol 12 mcg + Budesonida 400 mcg (cápsula inalante)'],['Dapagliflozina 10','Dapagliflozina 10 mg (comprimido)'],
+  ['Codeína 30','Codeína 30 mg (comprimido)'],['Ciprofibrato 100','Ciprofibrato 100 mg (comprimido)'],['Fenofibrato 200','Fenofibrato 200 mg (cápsula)'],
+  ['Donepezila 10','Donepezila 10 mg (comprimido)'],['Memantina 10','Memantina 10 mg (comprimido revestido)'],['Oxibutinina 5','Oxibutinina 5mg (comprimido)'],
+  ['Gabapentina 300','Gabapentina 300 mg (cápsula)'],['Atorvastatina 20','Atorvastatina 20 mg (comprimido)'],
+  ['Alenia 6/200','Formoterol 6mcg + Budesonida 200 mcg (cápsula inalante)'],['Mesalazina 500','Mesalazina 500 mg (comprimido)']];
 const PRSDOR_MEDS=['codeina','morfina','metadona','gabapentina'];
 const ehPrsdor=nome=>{const n=semAc(nome).replace(/^prsdor\s+/,'');return PRSDOR_MEDS.some(k=>n.startsWith(k));};
 

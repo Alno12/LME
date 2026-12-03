@@ -93,6 +93,19 @@ try{
     confere(av.some(x=>/CPF/.test(x))&&av.some(x=>/3º mês/.test(x))&&av.some(x=>/Sem TER/.test(x)),'conferência aponta CPF inválido, mês sem quantidade e TER ausente',av);
     await p.waitForTimeout(1000);await p.reload();await p.waitForTimeout(300);confere(await p.isVisible('#rascunhoBar'),'rascunho oferecido ao reabrir');
     await p.click('#rascRec');confere((await p.inputValue('[name=med1]')).startsWith('Mesalazina'),'rascunho recuperado');await p.close();}
+  console.log('\n6. Linhas de medicamento, chips e botões 30/60 (modo clássico)');
+  {const p=await pagina('index.html',MED_ALNO);const vis=()=>p.$$eval('#medrows tr',t=>t.filter(x=>x.style.display!=='none').length);
+    confere(await vis()===2,'começa com 2 linhas de medicamento');
+    for(const c of ['Atorvastatina 40','Clopidogrel 75','Alenia 12/400'])await p.click(`#favMeds .chip:has-text("${c}")`);
+    const ms=await p.evaluate(()=>[1,2,3].map(i=>document.forms.f.elements['med'+i].value));
+    confere(ms[0].startsWith('Atorvastatina 40')&&ms[1].startsWith('Clopidogrel')&&ms[2].startsWith('Formoterol 12')&&await vis()===3,'chips preenchem as linhas e abrem a 3ª',ms);
+    await p.click('#medrows tr:nth-child(1) [data-qt="60"]');const q=await p.evaluate(()=>[1,2,3,4,5,6].map(m=>document.forms.f.elements['q1_'+m].value).join(','));
+    confere(q==='60,60,60,60,60,60','botão 60 preenche os 6 meses',q);
+    await p.click('#favMeds .chip:has-text("Clopidogrel 75")');const ms2=await p.evaluate(()=>[1,2,3].map(i=>document.forms.f.elements['med'+i].value));
+    confere(ms2[1].startsWith('Formoterol 12')&&!ms2[2]&&await vis()===2,'retirar chip sobe as linhas de baixo',ms2);
+    await p.click('#maisLinha');confere(await vis()===3,'"+ Adicionar medicamento" mostra mais uma linha');
+    await p.click('#novo');confere(await vis()===2,'"Novo paciente" volta a 2 linhas');
+    confere(!p._erros.length,'sem erros de JavaScript',p._erros);await p.close();}
 }catch(e){falhas++;console.log('ERRO no roteiro de testes:',e.stack);}
 await b.close();servidor.close();
 console.log(`\nResultado: ${ok} verificações ok, ${falhas} falha(s).`);process.exit(falhas?1:0);})();

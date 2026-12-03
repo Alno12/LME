@@ -455,9 +455,7 @@ function pintarPaciente(){const c=el('cartaoPac');c.textContent='';const nome=$(
 (()=>{const S=window.SESA;const tem=new Set((window.MEDS||[]).map(m=>nucleo(m)));if(S&&S.meds){const t=s=>s.toLowerCase().replace(/(^|[\s+])([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase());
   S.meds.forEach(e=>{const n=String(e.nome).replace(/^PRSDOR\s+/i,'').trim();if(tem.has(nucleo(n)))return;tem.add(nucleo(n));window.MEDS.push(t(n)+' ('+String(e.apres).toLowerCase()+')');});}
   window.MEDS.sort((a,b)=>a.localeCompare(b,'pt'));const dl=el('listaMeds');window.MEDS.forEach(m=>{const o=document.createElement('option');o.value=m;dl.append(o);});})();
-const FAVS=[['Atorvastatina 20','Atorvastatina 20 mg (comprimido)'],['Dapagliflozina 10','Dapagliflozina 10 mg (comprimido)'],['Ciprofibrato 100','Ciprofibrato 100 mg (comprimido)'],
-  ['Fenofibrato 200','Fenofibrato 200 mg (cápsula)'],['Clopidogrel 75','Clopidogrel 75 mg (comprimido)'],['Alenia 6/200','Formoterol 6mcg + Budesonida 200 mcg (cápsula inalante)'],
-  ['Mesalazina 500','Mesalazina 500 mg (comprimido)'],['Gabapentina 300','Gabapentina 300 mg (cápsula)'],['Codeína 30','Codeína 30 mg (comprimido)'],['Oxibutinina 5','Oxibutinina 5mg (comprimido)']];
+const FAVS=MEDS_FAVORITOS;
 function pintarFav(){const box=el('fav');box.textContent='';FAVS.forEach(([rot,nome])=>{const b=document.createElement('button');b.type='button';b.className='fv'+(st.meds.some(m=>m.nome===nome)?' on':'');b.textContent=rot;
   b.onclick=()=>{const i=st.meds.findIndex(m=>m.nome===nome);if(i>=0)removerMed(i);else addMed(nome);};box.append(b);});}
 function addMed(nome){nome=String(nome||'').trim();if(!nome||st.meds.some(m=>m.nome===nome))return;if(st.meds.length>=6){alert('O LME tem 6 linhas de medicamento.');return;}

@@ -38,6 +38,7 @@ td{padding:2px}
 td.n{width:22px;color:var(--mut);text-align:center}
 td.q input{padding:6px 4px;text-align:center}
 .medtbl .q{width:52px}
+.medtbl td.qb{white-space:nowrap}.medtbl td.qb button{padding:6px 7px;margin-left:2px;font-size:.8rem}
 .cnt{font-size:.8rem;color:var(--mut);text-align:right}
 .cnt.over{color:var(--err)}
 .bar{position:sticky;bottom:0;background:var(--bg);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line)}
@@ -46,7 +47,8 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:
 #msg{color:var(--err);font-size:.9rem;width:100%}
 iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;margin-top:10px;display:none}
 .hint{font-size:.8rem;color:var(--mut)}
-@media (max-width:600px){.w2{grid-column:auto}.medtbl td.q input{font-size:13px}}
+@media (max-width:600px){.w2{grid-column:auto}.medtbl td.q input{font-size:13px}
+ .medtbl,.medtbl tbody{display:block}.medtbl tr{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-bottom:8px}.medtbl td{display:block;padding:0}.medtbl td:nth-child(1){width:18px}.medtbl td:nth-child(2){flex:0 0 calc(100% - 24px)}.medtbl td.q{flex:1 1 30px;width:auto;min-width:0}.medtbl td.q input{padding-left:2px;padding-right:2px;text-align:center}.medtbl td.qb button{padding:6px 5px}}
 #novidades::backdrop{background:rgba(0,0,0,.45)}
 #novLista h3{font-size:.95rem;margin:10px 0 4px}#novLista ul{margin:0;padding-left:20px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -125,9 +127,12 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
 </fieldset>
 
 <fieldset><legend>7–8 · Medicamentos e quantidades *</legend>
- <p class="hint">Digite parte do nome para buscar na lista oficial do CEAF (ou digite livremente). Botão "=" copia a quantidade do 1º mês para os 6 meses.</p>
+ <div class="hint">Mais usados — toque para incluir/retirar:</div>
+ <div id="favMeds" class="chips" style="margin-bottom:10px"></div>
+ <p class="hint">Ou digite parte do nome para buscar na lista oficial do CEAF. A quantidade do 1º mês vale para os 6 meses; "30" e "60" preenchem todos os meses de uma vez.</p>
  <datalist id="meds"></datalist>
  <table class="medtbl"><tbody id="medrows"></tbody></table>
+ <button type="button" id="maisLinha" style="margin-top:6px">+ Adicionar medicamento</button>
 </fieldset>
 
 <fieldset><legend>Diagnóstico</legend>
@@ -283,9 +288,32 @@ const rows=document.getElementById('medrows');
 for(let i=1;i<=6;i++){
   rows.insertAdjacentHTML('beforeend',`<tr><td class="n">${i}</td><td><input name="med${i}" list="meds" placeholder="Medicamento ${i}"></td>`+
    [1,2,3,4,5,6].map(m=>`<td class="q"><input name="q${i}_${m}" maxlength="4" inputmode="numeric" placeholder="${m}º"></td>`).join('')+
-   `<td><button type="button" data-cp="${i}" title="Repetir 1º mês" style="padding:6px 8px">=</button></td></tr>`);
+   `<td class="qb"><button type="button" data-qt="30" data-l="${i}" title="30 em todos os meses">30</button><button type="button" data-qt="60" data-l="${i}" title="60 em todos os meses">60</button></td></tr>`);
 }
-rows.addEventListener('click',e=>{const i=e.target.dataset.cp;if(!i)return;const v=$(`q${i}_1`).value;for(let m=2;m<=6;m++){const el=$(`q${i}_${m}`);el.value=v;delete el.dataset.manual;}});
+rows.addEventListener('click',e=>{const b=e.target.closest('[data-qt]');if(!b)return;const i=b.dataset.l;
+  for(let m=1;m<=6;m++){const el=$(`q${i}_${m}`);el.value=b.dataset.qt;delete el.dataset.manual;}
+  $(`q${i}_1`).dispatchEvent(new Event('input',{bubbles:true}));});
+// ---- só 2 linhas de medicamento à vista; "+ Adicionar medicamento" mostra mais (até 6) ----
+let nLinhas=2;
+const linhaUsada=i=>!!$('med'+i).value.trim()||[1,2,3,4,5,6].some(m=>$(`q${i}_${m}`).value.trim());
+function ajustarLinhas(reset){if(reset)nLinhas=2;for(let i=6;i>nLinhas;i--)if(linhaUsada(i)){nLinhas=i;break;}
+  [...rows.rows].forEach((tr,k)=>tr.style.display=k<nLinhas?'':'none');
+  document.getElementById('maisLinha').style.display=nLinhas>=6?'none':'';marcarFavMeds();}
+document.getElementById('maisLinha').onclick=()=>{nLinhas=Math.min(6,nLinhas+1);ajustarLinhas();$('med'+nLinhas).focus();};
+// ---- chips dos medicamentos mais usados ----
+const linhaDoMed=nome=>[1,2,3,4,5,6].find(i=>semAc($('med'+i).value.trim()).toLowerCase()===semAc(nome).toLowerCase());
+function marcarFavMeds(){document.querySelectorAll('#favMeds .chip').forEach(b=>b.classList.toggle('on',!!linhaDoMed(b._nome)));}
+MEDS_FAVORITOS.forEach(([rot,nome])=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=rot;b.title=nome;b._nome=nome;
+  b.onclick=()=>{let i=linhaDoMed(nome);
+    if(i){for(let k=i;k<=6;k++)for(const [d,o] of [['med'+k,'med'+(k+1)],...[1,2,3,4,5,6].map(m=>[`q${k}_${m}`,`q${k+1}_${m}`])]){const a=$(d),c=k<6?$(o):null;
+        a.value=c?c.value:'';if(c&&c.dataset.manual)a.dataset.manual='1';else delete a.dataset.manual;}
+      if(nLinhas>2)nLinhas--;
+      $('med'+i).dispatchEvent(new Event('input',{bubbles:true}));$('med'+i).dispatchEvent(new Event('change',{bubbles:true}));ajustarLinhas();return;}
+    i=[1,2,3,4,5,6].find(k=>!linhaUsada(k));if(!i){alert('O LME tem 6 linhas de medicamento.');return;}
+    if(i>nLinhas)nLinhas=i;$('med'+i).value=nome;ajustarLinhas();
+    $('med'+i).dispatchEvent(new Event('input',{bubbles:true}));$('med'+i).dispatchEvent(new Event('change',{bubbles:true}));$(`q${i}_1`).focus();};
+  document.getElementById('favMeds').append(b);});
+for(let i=1;i<=6;i++)$('med'+i).addEventListener('input',marcarFavMeds);
 // 1º mês copia sozinho para os outros meses; um mês editado à mão não é mais sobrescrito (até ser apagado)
 rows.addEventListener('input',e=>{const m=(e.target.name||'').match(/^q(\d)_(\d)$/);if(!m)return;const [,i,mes]=m;
   if(mes==='1'){for(let k=2;k<=6;k++){const el=$(`q${i}_${k}`);if(!el.dataset.manual)el.value=e.target.value;}}
@@ -364,6 +392,10 @@ montarPresets('selUni',UNIDADES,'uni');montarPresets('selMed',MEDICOS,'med');res
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
+  {v:'1.16.0',data:'--/--/----',hora:'--:--',novidades:[
+    'Medicamentos (modo clássico): só 2 linhas à vista e o botão "+ Adicionar medicamento" para mais (até 6).',
+    'Chips dos medicamentos mais usados: Atorvastatina 40, Clopidogrel 75, Alenia 12/400, Dapagliflozina, Codeína, Ciprofibrato, Fenofibrato, Donepezila, Memantina, Oxibutinina, Gabapentina e outros. Toque para incluir ou retirar (os mesmos chips no modo novo).',
+    'Botões "30" e "60" em cada linha preenchem a quantidade dos 6 meses de uma vez.']},
   {v:'1.15.0',data:'03/12/2026',hora:'09:10',novidades:[
     'Conferência antes de gerar: lista o que a farmácia costuma barrar (documento inválido, peso/altura estranhos, mês sem quantidade, CID fora do protocolo, data). Você pode gerar mesmo assim.',
     'CNS e CPF conferidos pelo dígito verificador enquanto você digita (fica vermelho se estiver errado).',
@@ -752,6 +784,10 @@ document.getElementById('share').onclick=async()=>{
 // app instalável (Chrome): registra o service worker quando servido pelo site
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 document.getElementById('prev').onclick=()=>run(false);
+// linhas de medicamento: reajusta depois de colar, recuperar rascunho, novo paciente etc.
+['btnCola','rascRec'].forEach(id=>document.getElementById(id).addEventListener('click',()=>ajustarLinhas()));
+['novo','limparTudo','outroMed'].forEach(id=>document.getElementById(id).addEventListener('click',()=>{if(!$('med1').value.trim())ajustarLinhas(true);}));
+ajustarLinhas();
 </script>
 </body>
 </html>
