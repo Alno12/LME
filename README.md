@@ -16,6 +16,7 @@ Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.ht
 
 | Versão | Data e hora | Mudanças |
 |---|---|---|
+| 1.15.0 | 03/12/2026 09:10 | Conferência antes de gerar (só alerta); CNS/CPF validados pelo dígito verificador; TERs Alzheimer, oxibutinina e epilepsia; aviso com link do TER oficial quando não há TER automático; rascunho recuperável; testes automáticos no GitHub Actions |
 | 1.14.0 | 01/12/2026 15:51 | Relatório médico específico DM2 (dapagliflozina) preenchido junto com LME e TER (`ter/rel_dm2.pdf`); data de nascimento do prontuário; dados do médico amarrados (troca completa, conferência antes de gerar); CRM da Dra. Patricia |
 | 1.13.0 | 01/12/2026 10:48 | Modo novo (beta) em `/novo/` — 3 passos, prévia ao vivo, painel do que falta; núcleo compartilhado `nucleo.js` (mesmo PDF nos dois modos); médico, CRM e estabelecimento nunca vêm do prontuário; v1.12.0 arquivada em `/v1.12.0/` |
 | 1.12.0 | 30/11/2026 23:22 | Botão "Outro medicamento (mesmo paciente)"; LDL por Friedewald; exames numa linha separada por vírgula; TFG sem "(CKD-EPI 2021)" no texto; rádios opcionais podem ser desmarcados |
