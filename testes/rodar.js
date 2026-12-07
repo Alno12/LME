@@ -106,6 +106,34 @@ try{
     await p.click('#maisLinha');confere(await vis()===3,'"+ Adicionar medicamento" mostra mais uma linha');
     await p.click('#novo');confere(await vis()===2,'"Novo paciente" volta a 2 linhas');
     confere(!p._erros.length,'sem erros de JavaScript',p._erros);await p.close();}
+  console.log('\n7. Correções da revisão (v1.16.1)');
+  {const p=await pagina('index.html',MED_ALNO);const f=n=>`document.forms.f.elements['${n}']`;
+    // tela limpa depois de "Novo paciente"
+    await p.click('#favMeds .chip:has-text("Mesalazina 500")');await p.click('#favMeds .chip:has-text("Dapagliflozina 10")');await p.check('#cidOpts input[value="E11.9"]');await p.fill('[name=cnspac]','123');
+    await p.click('#novo');const sujo=await p.evaluate(()=>({semTer:document.getElementById('terSemModelo').textContent,rel:getComputedStyle(document.getElementById('relDm2Box')).display!=='none',cns:document.forms.f.elements.cnspac.classList.contains('invalido')}));
+    confere(!sujo.semTer&&!sujo.rel&&!sujo.cns,'"Novo paciente" tira avisos do paciente anterior (TER, relatório DM2, CNS vermelho)',sujo);
+    // anamnese longa demais
+    const longa='Paciente com dislipidemia grave. '.repeat(70);
+    const av=await p.evaluate(t=>conferenciaDe({anamnese:t,modelo:'ceaf'}),longa);confere(av.some(x=>/Anamnese longa demais/.test(x)),'conferência avisa anamnese que não cabe no campo 11',av);
+    const avc=await p.evaluate(()=>conferenciaDe({anamnese:'Paciente feminina, 60 anos, diabética',modelo:'ceaf'}));confere(!avc.some(x=>/Anamnese/.test(x)),'anamnese curta sem aviso',avc);
+    await p.fill('[name=anamnese]',longa);confere(/NÃO CABE/.test(await p.textContent('#cntAn')),'contador mostra que a anamnese não cabe');
+    // texto longo não invade o campo 12 no PDF impresso
+    const D={...await p.evaluate(()=>coletar()),med1:'Atorvastatina 20 mg (comprimido)',nome:'TESTE',anamnese:longa,editavel:'',ters:[],relatorios:[],incluirChecklist:''};
+    const pdf=await pdfDe(p,D);fs.writeFileSync(path.join(require('os').tmpdir(),'lme-longa.pdf'),pdf);
+    const bb=execFileSync('pdftotext',['-bbox','-f','1','-l','1',path.join(require('os').tmpdir(),'lme-longa.pdf'),'-'],{encoding:'utf8'});
+    const ys=[...bb.matchAll(/yMin="([\d.]+)"[^>]*>dislipidemia</g)].map(m=>+m[1]);
+    confere(ys.length&&Math.max(...ys)<842-354,'anamnese longa fica dentro do quadro do campo 11',{maiorY:Math.max(...ys)});
+    // rascunho guarda mês e LDL ajustados à mão
+    await p.click('#novo');await p.click('#favMeds .chip:has-text("Atorvastatina 40")');await p.fill('[name=nome]','X');await p.fill('[name=q1_1]','30');await p.fill('[name=q1_3]','45');
+    await p.fill('#lab_ct','200');await p.fill('#lab_hdl','40');await p.fill('#lab_trig','100');await p.fill('#lab_ldl','160');
+    await p.waitForTimeout(1000);await p.reload();await p.waitForTimeout(300);await p.click('#rascRec');await p.fill('[name=q1_1]','60');await p.fill('#lab_ct','210');
+    const r=[await p.inputValue('[name=q1_3]'),await p.inputValue('#lab_ldl')];confere(r[0]==='45'&&r[1]==='160','rascunho recuperado mantém mês e LDL ajustados à mão',r);
+    confere(!p._erros.length,'modo clássico sem erros de JavaScript',p._erros);await p.close();}
+  {const n=await pagina('novo/',MED_ALNO);
+    await n.evaluate(()=>{$('nome').value='X';$('cid').value='M54.5';});await n.click('.step[data-ir="2"]');await n.click('#fav button:has-text("Codeína 30")');await n.click('#prsSim');await n.click('[data-seg="pcid"] button[data-v="R52.1"]');
+    await n.waitForTimeout(1000);await n.reload();await n.waitForTimeout(300);await n.click('#rascRec');await n.evaluate(()=>trocarModelo('ceaf'));
+    const c=await n.inputValue('[name=cid]');confere(c==='M54.5','modo novo: CID do CEAF volta certo depois de Paraná Sem Dor + rascunho',c);
+    confere(!n._erros.length,'modo novo sem erros de JavaScript',n._erros);await n.close();}
 }catch(e){falhas++;console.log('ERRO no roteiro de testes:',e.stack);}
 await b.close();servidor.close();
 console.log(`\nResultado: ${ok} verificações ok, ${falhas} falha(s).`);process.exit(falhas?1:0);})();

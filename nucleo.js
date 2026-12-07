@@ -108,6 +108,16 @@ const MEDS_FAVORITOS=[['Atorvastatina 40','Atorvastatina 40 mg (comprimido)'],['
   ['Donepezila 10','Donepezila 10 mg (comprimido)'],['Memantina 10','Memantina 10 mg (comprimido revestido)'],['Oxibutinina 5','Oxibutinina 5mg (comprimido)'],
   ['Gabapentina 300','Gabapentina 300 mg (cápsula)'],['Atorvastatina 20','Atorvastatina 20 mg (comprimido)'],
   ['Alenia 6/200','Formoterol 6mcg + Budesonida 200 mcg (cápsula inalante)'],['Mesalazina 500','Mesalazina 500 mg (comprimido)']];
+// Frases rápidas da anamnese (os dois modos): m = forma masculina, f = feminina (sem f: igual)
+const FRASES_PADRAO=[
+  {m:'diabético',f:'diabética'},{m:'hipertenso',f:'hipertensa'},{m:'alto risco cardiovascular'},{m:'dislipidêmico',f:'dislipidêmica'},
+  {m:'obeso',f:'obesa'},{m:'tabagista'},{m:'ex-tabagista'},{m:'doença renal crônica'},{m:'IAM prévio'},{m:'AVC prévio'},
+  {m:'doença arterial coronariana'},{m:'sem controle com sinvastatina 40 mg'},{m:'intolerância a sinvastatina'},{m:'em uso regular das medicações'}];
+// Lista de busca: lista oficial (meds.js) + medicamentos que só existem na SESA-PR (programas estaduais). Monta uma vez só.
+function listaMedicamentos(){const M=window.MEDS=window.MEDS||[];if(M._completa)return M;const S=window.SESA;const tem=new Set(M.map(m=>nucleo(m)));
+  const t=s=>s.toLowerCase().replace(/(^|[\s+])([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase());
+  if(S&&S.meds)S.meds.forEach(e=>{const n=String(e.nome).replace(/^PRSDOR\s+/i,'').trim();if(tem.has(nucleo(n)))return;tem.add(nucleo(n));M.push(t(n)+' ('+String(e.apres).toLowerCase()+')');});
+  M.sort((a,b)=>a.localeCompare(b,'pt'));M._completa=true;return M;}
 const PRSDOR_MEDS=['codeina','morfina','metadona','gabapentina'];
 const ehPrsdor=nome=>{const n=semAc(nome).replace(/^prsdor\s+/,'');return PRSDOR_MEDS.some(k=>n.startsWith(k));};
 
@@ -151,6 +161,17 @@ function friedewald(ct,hdl,tg){return (ct>0&&hdl>0&&tg>0&&tg<400)?Math.round(ct-
 // CID sempre maiúsculo e com ponto: m199 -> M19.9
 function fmtCID(v){v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return /^[A-Z]\d{2}[0-9A-Z]/.test(v)?v.slice(0,3)+'.'+v.slice(3,4):v.slice(0,4);}
 
+// ---- anamnese (campo 11): quadro de 520 x 46 pt; a letra diminui até 5 pt ----
+const ANAM={w:520,h:46,min:5};let _fonteMedida=null;
+function fonteMedida(){if(!_fonteMedida&&window.PDFLib)_fonteMedida=PDFLib.StandardFontEmbedder.for(PDFLib.StandardFonts.Helvetica);return _fonteMedida;}
+// devolve {s: tamanho da letra, cabe: true/false}; sem pdf-lib carregado, estima pelo número de caracteres
+function medidaAnamnese(texto,font){font=font||fonteMedida();const an=String(texto||'');if(!an.trim())return {s:9,cabe:true};
+  if(!font)return {s:9,cabe:an.length<=1400};const t=safe(font,an);
+  for(let s=9;s>=ANAM.min;s-=.25){if(wrap(font,t,s,ANAM.w).length*s*1.15<=ANAM.h)return {s,cabe:true};}return {s:ANAM.min,cabe:false};}
+// texto para o contador da anamnese (os dois modos)
+function avisoAnamnese(texto){const n=String(texto||'').length;if(!n)return {t:'',over:false};const m=medidaAnamnese(texto);
+  return {t:n+' caracteres · '+(!m.cabe?'NÃO CABE no campo 11 — encurte o texto (o final sairia cortado)':m.s>=8?'cabe bem no campo ✓':'cabe, com letra reduzida ('+String(m.s).replace('.',',')+' pt)'),over:!m.cabe};}
+
 // ---------- geração do PDF ----------
 // coordenadas (pontos PDF, origem inferior esquerda) obtidas dos campos do formulário oficial
 const COLS=[370,400,434,467,498,529], COLW=[29,34,32,30,30,32];
@@ -190,7 +211,7 @@ function escritor(doc,font,ink,editavel){
     },
     bloco(pg,t,x,yTopo,w,h,s){ // texto de várias linhas (anamnese)
       const lines=wrap(font,t,s,w);
-      if(!editavel){let y=yTopo-s;lines.forEach(l=>{pg.drawText(l,{x,y,size:s,font,color:ink});y-=s*1.15;});return;}
+      if(!editavel){let y=yTopo-s;for(const l of lines){if(y<yTopo-h-1)break;pg.drawText(l,{x,y,size:s,font,color:ink});y-=s*1.15;}return;}
       const f=form.createTextField('c'+(++n));f.enableMultiline();f.setText(t);
       f.addToPage(pg,{x:x-2,y:yTopo-h-2,width:w+6,height:h+3,borderWidth:0,borderColor:undefined,backgroundColor:undefined,textColor:ink,font});f.setFontSize(s);
     },
@@ -301,6 +322,7 @@ function conferenciaDe(D){
   // CID x protocolo
   const nomes=[1,2,3,4,5,6].map(i=>val('med'+i)).filter(Boolean);
   if(!P&&val('cid')&&nomes.length){const {cids}=protocolosDe(nomes,val('cid'));if(cids.size&&!cids.has(val('cid').toUpperCase()))av.push('CID '+val('cid').toUpperCase()+' não está entre os aceitos no protocolo deste medicamento');}
+  if(!P&&val('anamnese')&&!medidaAnamnese(val('anamnese')).cabe)av.push('Anamnese longa demais: não cabe no campo 11 e o final sairia cortado. Encurte o texto.');
   // data da solicitação
   if(val('data')){const hoje=new Date();hoje.setHours(0,0,0,0);const d=new Date(val('data')+'T00:00:00');
     if(d>hoje)av.push('Data da solicitação no futuro');else if((hoje-d)/864e5>30)av.push('Data da solicitação tem mais de 30 dias');}
@@ -396,9 +418,8 @@ async function gerarPDF(D,opts={}){
   txt(val('diag'),108,424,450);
   // anamnese com quebra de linha e redução de fonte
   const an=safe(font,val('anamnese')); if(an){
-    const W=520,H=46; let s=9;
-    for(;s>=5;s-=.25){if(wrap(font,an,s,W).length*s*1.15<=H)break;}
-    E.bloco(pg,an,40,402,W,H,s);
+    const {s}=medidaAnamnese(an,font);
+    E.bloco(pg,an,40,402,ANAM.w,ANAM.h,s);
   }
   if(val('trat')!=='')mark('trat',val('trat'));
   txt(val('tratdesc'),146,326,410,9);

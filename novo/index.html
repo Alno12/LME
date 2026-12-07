@@ -412,7 +412,7 @@ function trocarModelo(m,auto){st.modelo=m;document.body.classList.toggle('m-prsd
   document.querySelectorAll('[data-seg="modelo"] button').forEach(b=>b.classList.toggle('on',b.dataset.v===m));
   document.querySelectorAll('.so-prsdor').forEach(x=>x.style.display=m==='prsdor'?'':'none');
   document.querySelectorAll('.so-ceaf').forEach(x=>x.style.display=m==='prsdor'?'none':'');
-  if(m==='prsdor'){st.cidCeaf={cid:$('cid').value,diag:$('diag').value};}else if(/^R52/.test($('cid').value)){$('cid').value=st.cidCeaf.cid;$('diag').value=st.cidCeaf.diag;}
+  if(m==='prsdor'){if(!/^R52/.test($('cid').value))st.cidCeaf={cid:$('cid').value,diag:$('diag').value};}else if(/^R52/.test($('cid').value)){$('cid').value=st.cidCeaf.cid;$('diag').value=st.cidCeaf.diag;}
   atualizar();}
 trocarModelo('ceaf');
 
@@ -452,9 +452,7 @@ function pintarPaciente(){const c=el('cartaoPac');c.textContent='';const nome=$(
 
 // ---------- medicamentos ----------
 // lista oficial + medicamentos que só existem na SESA-PR (programas estaduais), como no modo clássico
-(()=>{const S=window.SESA;const tem=new Set((window.MEDS||[]).map(m=>nucleo(m)));if(S&&S.meds){const t=s=>s.toLowerCase().replace(/(^|[\s+])([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase());
-  S.meds.forEach(e=>{const n=String(e.nome).replace(/^PRSDOR\s+/i,'').trim();if(tem.has(nucleo(n)))return;tem.add(nucleo(n));window.MEDS.push(t(n)+' ('+String(e.apres).toLowerCase()+')');});}
-  window.MEDS.sort((a,b)=>a.localeCompare(b,'pt'));const dl=el('listaMeds');window.MEDS.forEach(m=>{const o=document.createElement('option');o.value=m;dl.append(o);});})();
+(()=>{const dl=el('listaMeds');listaMedicamentos().forEach(m=>{const o=document.createElement('option');o.value=m;dl.append(o);});})();
 const FAVS=MEDS_FAVORITOS;
 function pintarFav(){const box=el('fav');box.textContent='';FAVS.forEach(([rot,nome])=>{const b=document.createElement('button');b.type='button';b.className='fv'+(st.meds.some(m=>m.nome===nome)?' on':'');b.textContent=rot;
   b.onclick=()=>{const i=st.meds.findIndex(m=>m.nome===nome);if(i>=0)removerMed(i);else addMed(nome);};box.append(b);});}
@@ -499,9 +497,6 @@ F.addEventListener('input',e=>{const n=e.target.name||'';if(n==='cid'||/^cidsec\
   if(n==='cid'){const {cids}=protocolosDe(st.meds.map(m=>m.nome),f);if(cids.has(f))$('diag').value=cids.get(f);}}},true);
 
 // ---------- frases e exames (anamnese) ----------
-const FRASES_PADRAO=[{m:'diabético',f:'diabética'},{m:'hipertenso',f:'hipertensa'},{m:'alto risco cardiovascular'},{m:'dislipidêmico',f:'dislipidêmica'},
-  {m:'obeso',f:'obesa'},{m:'tabagista'},{m:'ex-tabagista'},{m:'doença renal crônica'},{m:'IAM prévio'},{m:'AVC prévio'},
-  {m:'doença arterial coronariana'},{m:'sem controle com sinvastatina 40 mg'},{m:'intolerância a sinvastatina'},{m:'em uso regular das medicações'}];
 const frasesUsuario=()=>LS.get('lme-frases',[]);
 const txtFrase=fr=>segVal('sexo')==='F'&&fr.f?fr.f:fr.m;
 function linha1(){const t=$('anamnese').value;const i=t.indexOf('\n');return i<0?t:t.slice(0,i);}
@@ -573,7 +568,7 @@ function pintarStatus(D){const L=pendencias(D);const n=L.filter(x=>x.ok).length;
       b.onclick=()=>{if(x.passo===0)abrirMed();else{irPara(x.passo);if(x.campo&&$(x.campo))setTimeout(()=>$(x.campo).focus(),300);}};r.append(b);}box.append(r);});
   // destaca em amarelo os campos que faltam
   ['nome','mae','peso','altura'].forEach(k=>$(k).classList.toggle('falta',!D[k]));el('segIncapaz').classList.toggle('falta',!D.incapaz);
-  const c=($('anamnese').value||'').length;el('cntAn').textContent=c?c+' caracteres · '+(c<=700?'cabe bem no campo ✓':c<=1100?'fonte será reduzida':'muito longo para o campo'):'';}
+  const an=avisoAnamnese($('anamnese').value);el('cntAn').textContent=an.t;el('cntAn').style.color=an.over?'var(--err,#b3261e)':'';}
 function atualizar(){atualizarRel();const D=coletar();pintarStatus(D);if(st.passo===2){pintarCids();}clearTimeout(tPrev);tPrev=setTimeout(()=>atualizarPrevia(),700);}
 async function atualizarPrevia(forcar){const D=coletar();if(!D.nome&&!D.med1){el('pv').style.display='none';el('pvVazio').style.display='';return;}
   const dir=el('direita');if(!forcar&&getComputedStyle(dir).display==='none')return;
@@ -586,9 +581,9 @@ async function desenharPaginas(bytes){const minha=++geracaoPrev;const lib=window
   if(!lib){box.textContent='Prévia indisponível (sem internet para carregar o visualizador). O PDF gerado continua normal.';return;}
   lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const pdf=await lib.getDocument({data:bytes}).promise;const larg=Math.max(300,box.clientWidth-8);const telas=[];
-  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const v0=pg.getViewport({scale:1});const esc=Math.min(2.5,(larg/v0.width)*(window.devicePixelRatio||1));
+  try{for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const v0=pg.getViewport({scale:1});const esc=Math.min(2.5,(larg/v0.width)*(window.devicePixelRatio||1));
     const vp=pg.getViewport({scale:esc});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
-    await pg.render({canvasContext:c.getContext('2d'),viewport:vp,annotationMode:lib.AnnotationMode.ENABLE}).promise;telas.push(c);if(minha!==geracaoPrev)return;}
+    await pg.render({canvasContext:c.getContext('2d'),viewport:vp,annotationMode:lib.AnnotationMode.ENABLE}).promise;telas.push(c);if(minha!==geracaoPrev)return;}}finally{pdf.destroy();}
   const topo=box.scrollTop;box.replaceChildren(...telas);box.scrollTop=topo;}
 // ---------- passo 3 ----------
 function pintarRevisao(){const D=coletar();const nomes=st.meds.map(m=>m.nome);
@@ -639,13 +634,13 @@ const RKEY='lme-rascunho-novo';let tRasc=0,rascPronto=false;
 function apagarRascunho(){try{localStorage.removeItem(RKEY);}catch(e){}}
 function salvarRascunho(){if(!rascPronto)return;const campos={};[...F.elements].forEach(x=>{if(!x.name)return;campos[x.name]=x.type==='checkbox'?x.checked:x.value;});
   if(!(campos.nome||'').trim()&&!st.meds.length){apagarRascunho();return;}
-  const labs={};LABS.forEach(([id])=>labs[id]=el(id).value);labs.lab_data=el('lab_data').value;
-  try{localStorage.setItem(RKEY,JSON.stringify({t:Date.now(),campos,labs,seg:st.seg,meds:st.meds,modelo:st.modelo,terOff:[...st.terOff],incluirChecklist:!!st.incluirChecklist,passo:st.passo}));}catch(e){}}
+  const labs={};LABS.forEach(([id])=>labs[id]=el(id).value);labs.lab_data=el('lab_data').value;labs._ldlManual=!!el('lab_ldl').dataset.manual;
+  try{localStorage.setItem(RKEY,JSON.stringify({t:Date.now(),campos,labs,seg:st.seg,meds:st.meds,modelo:st.modelo,terOff:[...st.terOff],incluirChecklist:!!st.incluirChecklist,passo:st.passo,cidCeaf:st.cidCeaf}));}catch(e){}}
 function agendarRascunho(){clearTimeout(tRasc);tRasc=setTimeout(salvarRascunho,700);}
 F.addEventListener('input',agendarRascunho);F.addEventListener('change',agendarRascunho);document.addEventListener('click',e=>{if(e.target.closest('.seg,.fv,.cid,.ch,.qty,.rm,#bOutro'))agendarRascunho();});
 function recuperarRascunho(r){const c=r.campos||{};[...F.elements].forEach(x=>{if(!x.name||!(x.name in c))return;if(x.type==='checkbox')x.checked=!!c[x.name];else x.value=c[x.name];});
-  Object.entries(r.labs||{}).forEach(([id,v])=>{const e=el(id);if(e)e.value=v;});
-  st.meds=r.meds||[];st.terOff=new Set(r.terOff||[]);st.incluirChecklist=!!r.incluirChecklist;Object.entries(r.seg||{}).forEach(([k,v])=>setSeg(k,v,true));
+  Object.entries(r.labs||{}).forEach(([id,v])=>{const e=el(id);if(e)e.value=v;});if((r.labs||{})._ldlManual)el('lab_ldl').dataset.manual='1';else delete el('lab_ldl').dataset.manual;
+  if(r.cidCeaf)st.cidCeaf=r.cidCeaf;st.meds=r.meds||[];st.terOff=new Set(r.terOff||[]);st.incluirChecklist=!!r.incluirChecklist;Object.entries(r.seg||{}).forEach(([k,v])=>setSeg(k,v,true));
   trocarModelo(r.modelo||'ceaf');if((r.modelo||'ceaf')==='prsdor'){}aoMudar('incapaz');aoMudar('trat');pintarMeds();montarFrases();validarDocs();el('rasc').style.display='none';irPara(r.passo||1);atualizar();}
 (()=>{let r=null;try{r=JSON.parse(localStorage.getItem(RKEY)||'null');}catch(e){}rascPronto=true;if(!r||!r.campos)return;if(Date.now()-r.t>7*864e5){apagarRascunho();return;}
   const q=new Date(r.t),hoje=new Date().toDateString()===q.toDateString();
@@ -653,13 +648,14 @@ function recuperarRascunho(r){const c=r.campos||{};[...F.elements].forEach(x=>{i
   el('rasc').style.display='flex';el('rascRec').onclick=()=>recuperarRascunho(r);el('rascDesc').onclick=()=>{apagarRascunho();el('rasc').style.display='none';};})();
 // ---------- ações ----------
 async function pdfAtual(){const D=coletar();return {D,bytes:await gerarPDF(D),nome:nomeArquivoDe(D,'LME')};}
+function urlTemporaria(blob,ms){const u=URL.createObjectURL(blob);setTimeout(()=>URL.revokeObjectURL(u),ms||60000);return u;}
 function avisar(t){el('msg').textContent=t;el('msg3').textContent=t;}
 async function baixar(){try{if(!(await confirmarConferencia(avisosAntesDeGerar(coletar()))))return;const {D,bytes,nome}=await pdfAtual();const falta=pendencias(D).filter(x=>!x.ok).map(x=>x.t);avisar(falta.length?'Atenção — falta: '+falta.join(', '):'');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=nome;document.body.append(a);a.click();a.remove();clearTimeout(tRasc);apagarRascunho();}catch(e){avisar('Erro: '+e.message);}}
+  const a=document.createElement('a');a.href=urlTemporaria(new Blob([bytes],{type:'application/pdf'}));a.download=nome;document.body.append(a);a.click();a.remove();clearTimeout(tRasc);apagarRascunho();}catch(e){avisar('Erro: '+e.message);}}
 async function compartilhar(){try{if(!(await confirmarConferencia(avisosAntesDeGerar(coletar()))))return;const {bytes,nome}=await pdfAtual();const file=new File([bytes],nome,{type:'application/pdf'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:nome.replace(/\.pdf$/,'')});}catch(e){if(e.name!=='AbortError')throw e;}}
-  else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=nome;document.body.append(a);a.click();a.remove();avisar('Este navegador não compartilha arquivos direto. O PDF foi baixado: anexe no WhatsApp ou no e-mail.');}}catch(e){avisar('Erro ao compartilhar: '+e.message);}}
-async function imprimir(){try{const {bytes}=await pdfAtual();const w=window.open(URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),'_blank');if(!w)avisar('Permita pop-ups para imprimir, ou use Baixar.');}catch(e){avisar('Erro: '+e.message);}}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:nome.replace(/\.pdf$/,'')});clearTimeout(tRasc);apagarRascunho();}catch(e){if(e.name!=='AbortError')throw e;}}
+  else{const a=document.createElement('a');a.href=urlTemporaria(file);a.download=nome;document.body.append(a);a.click();a.remove();clearTimeout(tRasc);apagarRascunho();avisar('Este navegador não compartilha arquivos direto. O PDF foi baixado: anexe no WhatsApp ou no e-mail.');}}catch(e){avisar('Erro ao compartilhar: '+e.message);}}
+async function imprimir(){try{if(!(await confirmarConferencia(avisosAntesDeGerar(coletar()))))return;const {bytes}=await pdfAtual();const w=window.open(urlTemporaria(new Blob([bytes],{type:'application/pdf'}),600000),'_blank');if(!w)avisar('Permita pop-ups para imprimir, ou use Baixar.');}catch(e){avisar('Erro: '+e.message);}}
 el('bGerar').onclick=baixar;el('bBaixar').onclick=baixar;el('bShare').onclick=compartilhar;el('bShare2').onclick=compartilhar;el('bPrint').onclick=imprimir;
 function dataHoje(){$('data').valueAsDate=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);}
 function outroMedicamento(){st.meds=[];['cid','diag','cidsec1','cidsec2','cidsec3','cidsec4','refratquais','tratdesc','tratdesc2'].forEach(n=>{if($(n))$(n).value='';});
