@@ -16,6 +16,7 @@ Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.ht
 
 | Versão | Data e hora | Mudanças |
 |---|---|---|
+| 1.17.0 | 09/12/2026 09:13 | Novo tipo de documento: Fraldas (Prefeitura de Guaíra, `ter/fraldas.pdf`) nos dois modos — CIDs, tempo de uso, justificativa com frases, tamanho adulto/criança; identificação do médico e parte de baixo em branco; "Novo paciente" mantém o tipo |
 | 1.16.1 | 06/12/2026 23:25 | Correções da revisão: anamnese que não cabe no campo 11 (aviso e corte no quadro); tela limpa ao trocar de paciente; rascunho mantém meses/LDL à mão e CID do CEAF; Compartilhar apaga rascunho; Imprimir (modo novo) com conferência; frases/lista de medicamentos no núcleo; liberação de memória; +9 testes |
 | 1.16.0 | 03/12/2026 10:17 | Modo clássico: 2 linhas de medicamento + botão "Adicionar medicamento"; chips dos medicamentos mais usados (lista `MEDS_FAVORITOS` no núcleo, a mesma do modo novo); botões 30/60 por linha |
 | 1.15.0 | 03/12/2026 09:10 | Conferência antes de gerar (só alerta); CNS/CPF validados pelo dígito verificador; TERs Alzheimer, oxibutinina e epilepsia; aviso com link do TER oficial quando não há TER automático; rascunho recuperável; testes automáticos no GitHub Actions |
