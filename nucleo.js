@@ -123,6 +123,7 @@ const ehPrsdor=nome=>{const n=semAc(nome).replace(/^prsdor\s+/,'');return PRSDOR
 
 // TERs que se aplicam (modelo 'prsdor': só o do programa; CEAF: pelos protocolos, filtrando pelo CID)
 function tersDe(nomes,cidAt,modelo){
+  if(modelo==='fralda')return [];
   nomes=nomes.map(n=>String(n||'').trim()).filter(Boolean);cidAt=String(cidAt||'').trim().toUpperCase();
   if(modelo==='prsdor')return nomes.some(ehPrsdor)?['prsdor']:[];
   const out=[];
@@ -169,8 +170,8 @@ function medidaAnamnese(texto,font){font=font||fonteMedida();const an=String(tex
   if(!font)return {s:9,cabe:an.length<=1400};const t=safe(font,an);
   for(let s=9;s>=ANAM.min;s-=.25){if(wrap(font,t,s,ANAM.w).length*s*1.15<=ANAM.h)return {s,cabe:true};}return {s:ANAM.min,cabe:false};}
 // texto para o contador da anamnese (os dois modos)
-function avisoAnamnese(texto){const n=String(texto||'').length;if(!n)return {t:'',over:false};const m=medidaAnamnese(texto);
-  return {t:n+' caracteres · '+(!m.cabe?'NÃO CABE no campo 11 — encurte o texto (o final sairia cortado)':m.s>=8?'cabe bem no campo ✓':'cabe, com letra reduzida ('+String(m.s).replace('.',',')+' pt)'),over:!m.cabe};}
+function avisoAnamnese(texto,modelo){const n=String(texto||'').length;if(!n)return {t:'',over:false};const m=modelo==='fralda'?medidaFralda(texto):medidaAnamnese(texto);
+  return {t:n+' caracteres · '+(!m.cabe?(modelo==='fralda'?'NÃO CABE nas linhas da justificativa':'NÃO CABE no campo 11')+' — encurte o texto (o final sairia cortado)':m.s>=8?'cabe bem no campo ✓':'cabe, com letra reduzida ('+String(m.s).replace('.',',')+' pt)'),over:!m.cabe};}
 
 // ---------- geração do PDF ----------
 // coordenadas (pontos PDF, origem inferior esquerda) obtidas dos campos do formulário oficial
@@ -243,7 +244,7 @@ async function paginaChecklist(doc,font,bold,D){
 // Relatório DM2 da dapagliflozina: entra quando há dapagliflozina e CID E11.x (modo CEAF).
 const RELATORIOS={dm2:{arquivo:'ter/rel_dm2.pdf',titulo:'Relatório médico específico DM2 (dapagliflozina)'}};
 function relatoriosDe(nomes,cidAt,modelo){
-  if(modelo==='prsdor')return [];
+  if(modelo==='prsdor'||modelo==='fralda')return [];
   const temDapa=nomes.some(n=>semAc(n).replace(/^prsdor\s+/,'').startsWith('dapagliflozina'));
   return temDapa&&/^E11/.test(String(cidAt||'').trim().toUpperCase())?['dm2']:[];
 }
@@ -290,12 +291,65 @@ async function paginaRelDM2(doc,E,font,bold,D){
 
 // ---- TER que a ferramenta não preenche: link para baixar o modelo oficial (SESA-PR) ----
 const PAGINA_SESA='https://api.saude.pr.gov.br/governo-digital/farmacia/consulta';
-function tersSemModelo(nomes,cidAt,modelo){const out=[];
+function tersSemModelo(nomes,cidAt,modelo){const out=[];if(modelo==='fralda')return out;
   nomes.map(n=>String(n||'').trim()).filter(Boolean).forEach(nome=>{if(tersDe([nome],cidAt,modelo).length)return;
     const {docs}=protocolosDe([nome],cidAt);let link='';
     docs.forEach(d=>d.docs.forEach(x=>{if(!link&&/termo de esclarecimento/i.test(x.d)&&/^https:\/\/www\.documentador\.pr\.gov\.br\//.test(x.link||''))link=x.link;}));
     out.push({med:nome,link:link||PAGINA_SESA,oficial:!!link});});
   return out;}
+
+// ---- Fraldas descartáveis (Prefeitura de Guaíra, Anexo 1 do protocolo municipal) ----
+// Só a parte do médico é preenchida; a parte de baixo ("Unidade de Saúde": CNS, D.N., endereço, telefone, parecer) fica para a unidade.
+const FRALDA_CIDS=[['R32','Incontinência urinária não especificada'],['N39.4','Outras incontinências urinárias especificadas'],['R15','Incontinência fecal'],
+  ['G30.9','Doença de Alzheimer não especificada'],['F00.9','Demência na doença de Alzheimer não especificada'],['F03','Demência não especificada'],
+  ['I69.4','Sequelas de acidente vascular cerebral não especificado como hemorrágico ou isquêmico'],['G20','Doença de Parkinson'],
+  ['G80.9','Paralisia cerebral não especificada'],['G82.2','Paraplegia não especificada'],['G82.5','Tetraplegia não especificada']];
+const FRALDA_TEMPOS=['3 meses','6 meses','Uso contínuo'];
+const FRASES_FRALDA=[{m:'acamado',f:'acamada'},{m:'restrito ao leito',f:'restrita ao leito'},{m:'restrito à cadeira de rodas',f:'restrita à cadeira de rodas'},
+  {m:'incontinência urinária'},{m:'incontinência fecal'},{m:'incontinência urinária e fecal'},{m:'sem controle esfincteriano'},
+  {m:'dependente para atividades de vida diária'},{m:'dependente para higiene pessoal'}];
+const FRALDA_TAMANHOS={adulto:['P','M','G','XG'],crianca:['P','M','G','XG','XXG']};
+const faixaFralda=idade=>{const i=parseInt(idade,10);return i>=0&&!isNaN(i)?(i<12?'crianca':'adulto'):'';};
+// coordenadas medidas no formulário (b = linha de base a partir do topo, página A4 595,32 x 841,92)
+const FR={arquivo:'ter/fraldas.pdf',H:841.92,
+  just:[{x:173,b:297.9,w:361},{x:60,b:319.2,w:474},{x:60,b:340.3,w:474},{x:60,b:361.5,w:474}],
+  tam:{adulto:{b:403.6,c:{P:170.99,M:212.26,G:257.87,XG:301.58}},crianca:{b:424.84,c:{P:175.7,M:216.93,G:262.54,XG:306.43,XXG:357.17}}},
+  data:{b:466.7,esp:[[95.2,119.2],[122.5,140.5],[143.8,165]]}};
+// quebra a justificativa nas 4 linhas do formulário (a 1ª começa depois de "Justificativa médica:")
+function linhasFralda(texto,font,s){const ws=FR.just.map(j=>j.w);const out=[];
+  for(const para of String(texto||'').split(/\n/)){let line='';for(const word of para.split(/\s+/)){if(!word)continue;const t=line?line+' '+word:word;
+      if(font.widthOfTextAtSize(t,s)<=ws[Math.min(out.length,ws.length-1)])line=t;else{if(line)out.push(line);line=word;}}out.push(line);}
+  while(out.length&&!out[out.length-1])out.pop();return out;}
+function medidaFralda(texto,font){font=font||fonteMedida();const t0=String(texto||'');if(!t0.trim())return {s:10.5,cabe:true,linhas:[]};
+  if(!font)return {s:10.5,cabe:t0.length<=330,linhas:[]};const t=safe(font,t0);
+  for(let s=10.5;s>=7.5;s-=.25){const l=linhasFralda(t,font,s);if(l.length<=FR.just.length)return {s,cabe:true,linhas:l};}
+  return {s:7.5,cabe:false,linhas:linhasFralda(t,font,7.5).slice(0,FR.just.length)};}
+async function pdfFralda(D){
+  const val=k=>vD(D,k);const {PDFDocument,StandardFonts,rgb}=PDFLib;
+  const doc=await PDFDocument.load(await base(FR.arquivo));const pg=doc.getPage(0);
+  const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
+  const E=escritor(doc,font,rgb(0,0,.35),!!D.editavel);const Y=b=>FR.H-b;
+  E.texto(pg,val('estab'),154,Y(158.3),380,10.5);
+  E.texto(pg,val('nome'),154,Y(172.6),380,10.5);
+  const cid=val('fr_cid').toUpperCase();E.texto(pg,[cid,val('fr_diag')].filter(Boolean).join(' — '),156,Y(234.2),378,10.5);
+  E.texto(pg,val('fr_tempo'),138,Y(255.5),396,10.5);
+  const m=medidaFralda(val('fr_just'),font);m.linhas.forEach((l,i)=>{const j=FR.just[i];E.texto(pg,l,j.x,Y(j.b),j.w,m.s,{fixo:1});});
+  const fx=FR.tam[val('fr_faixa')],x=fx&&fx.c[val('fr_tam')];if(x)E.texto(pg,'X',x-3.4,Y(fx.b),8,10,{font:bold,fixo:1});
+  const d=val('data');if(d){const [A,M,Dd]=d.split('-');[Dd,M,A].forEach((t,i)=>{const [a,z]=FR.data.esp[i];const s=fit(font,t,10,z-a-1);const w=font.widthOfTextAtSize(t,s);
+    E.texto(pg,t,a+(z-a-w)/2,Y(FR.data.b)+1.5,w+1,s,{fixo:1});});}
+  E.fim();return await doc.save();}
+function conferenciaFralda(D){const val=k=>vD(D,k),av=[];
+  if(!val('estab'))av.push('Falta a unidade de saúde (card "Médico e estabelecimento")');
+  if(!val('nome'))av.push('Falta o nome do paciente');
+  if(!val('fr_cid'))av.push('Falta o diagnóstico/CID');
+  if(!val('fr_tempo'))av.push('Falta o tempo de uso');
+  if(!val('fr_just'))av.push('Falta a justificativa médica');
+  else if(!medidaFralda(val('fr_just')).cabe)av.push('Justificativa longa demais: não cabe nas linhas do formulário e o final sairia cortado. Encurte o texto.');
+  if(!val('fr_faixa')||!val('fr_tam'))av.push('Falta marcar o tamanho da fralda');
+  else if(!FRALDA_TAMANHOS[val('fr_faixa')].includes(val('fr_tam')))av.push('Tamanho '+val('fr_tam')+' não existe para adulto (só para criança)');
+  const fi=faixaFralda(val('idade'));if(fi&&val('fr_faixa')&&fi!==val('fr_faixa'))av.push('Fralda de '+(val('fr_faixa')==='crianca'?'criança':'adulto')+' para paciente de '+val('idade')+' anos — confira');
+  if(val('data')){const hoje=new Date();hoje.setHours(0,0,0,0);const dd=new Date(val('data')+'T00:00:00');if(dd>hoje)av.push('Data no futuro');else if((hoje-dd)/864e5>30)av.push('Data com mais de 30 dias');}
+  return av;}
 
 // ---- Validação de CNS e CPF (dígitos verificadores) ----
 function cnsValido(v){const d=soDig(v);if(d.length!==15||!/^[1-2789]/.test(d))return false;let s=0;for(let i=0;i<15;i++)s+=(+d[i])*(15-i);return s%11===0;}
@@ -305,6 +359,7 @@ function cpfValido(v){const d=soDig(v);if(d.length!==11||/^(\d)\1{10}$/.test(d))
 // ---- Conferência final (só alerta; não impede gerar) ----
 // Devolve a lista de avisos sobre o que a farmácia costuma barrar.
 function conferenciaDe(D){
+  if(D.modelo==='fralda')return conferenciaFralda(D);
   const val=k=>vD(D,k),av=[];const P=D.modelo==='prsdor';
   // documentos
   if(val('cnspac')&&!cnsValido(val('cnspac')))av.push('CNS do paciente parece inválido (dígito verificador): '+val('cnspac'));
@@ -347,7 +402,7 @@ function conferirMedico(D){
 // Gera o PDF (LME + TERs + checklist) a partir de um objeto de dados D (mesmos nomes dos campos do formulário)
 // mais: D.modelo ('ceaf'|'prsdor'), D.ters (lista), D.editavel, D.incluirChecklist, D.checklist ({secoes,aviso,nomeTipo}).
 async function gerarPDF(D,opts={}){
-  D=Object.assign({},D);const erroMed=conferirMedico(D);if(erroMed)throw new Error(erroMed);
+  D=Object.assign({},D);if(D.modelo==='fralda')return await pdfFralda(D);const erroMed=conferirMedico(D);if(erroMed)throw new Error(erroMed);
   const val=k=>vD(D,k);
   const {PDFDocument,StandardFonts,rgb,PDFName}=PDFLib;
   const editavel=!!D.editavel;
@@ -465,7 +520,8 @@ function nomeArquivoDe(D,prefixo){
   const val=k=>vD(D,k);
   // sem acentos: alguns navegadores descartam o nome do arquivo quando ele tem acento
   const limpa=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim();
-  const med=limpa((val('med1')||'').split('(')[0])||'medicamento';
+  if(D.modelo==='fralda')prefixo='Fraldas';
+  const med=D.modelo==='fralda'?'':limpa((val('med1')||'').split('(')[0])||'medicamento';
   const d=val('data');const dt=d?d.split('-').reverse().join('-'):'';
   return [prefixo,med,limpa(val('nome'))||'paciente',dt].filter(Boolean).join(' - ')+'.pdf';
 }

@@ -134,6 +134,25 @@ try{
     await n.waitForTimeout(1000);await n.reload();await n.waitForTimeout(300);await n.click('#rascRec');await n.evaluate(()=>trocarModelo('ceaf'));
     const c=await n.inputValue('[name=cid]');confere(c==='M54.5','modo novo: CID do CEAF volta certo depois de Paraná Sem Dor + rascunho',c);
     confere(!n._erros.length,'modo novo sem erros de JavaScript',n._erros);await n.close();}
+  console.log('\n8. Fraldas descartáveis (Prefeitura de Guaíra)');
+  {const c=await pagina('index.html',MED_ALNO);await c.check('[name=modelo][value=fralda]');await c.fill('#cola',fixture('medico_at.txt'));await c.click('#btnCola');
+    confere(!(await c.isVisible('#medrows'))&&!(await c.isVisible('[name=incapaz]')),'clássico: some o LME (medicamentos, campo 13) no modo fraldas');
+    confere(await c.evaluate(()=>(document.querySelector('[name=fr_faixa]:checked')||{}).value)==='adulto','faixa adulto sugerida pela idade do prontuário');
+    await c.click('#frCids .chip:has-text("G82.5")');await c.click('#frTempos .chip:has-text("Uso contínuo")');await c.click('#frFrases .chip:has-text("acamad")');await c.check('[name=fr_tam][value=G]');await c.fill('[name=data]','2026-12-01');
+    const Dc=await c.evaluate(()=>coletar());confere(!(await c.evaluate(D=>conferenciaDe(D),Dc)).length,'conferência sem avisos com tudo preenchido',await c.evaluate(D=>conferenciaDe(D),Dc));
+    const tc=textoPDF(await pdfDe(c,{...Dc,editavel:''}));
+    confere(/USF Jardim Zeballos/.test(tc)&&/ANA TESTE DA SILVA/.test(tc)&&/G82\.5 - Tetraplegia/.test(tc)&&/Uso cont[ií]nuo/.test(tc)&&/acamada/i.test(tc)&&/\(X\) G/.test(tc),'PDF da fralda com unidade, paciente, CID, tempo, justificativa e tamanho',tc.slice(0,600));
+    confere(!/ALNO/.test(tc)&&!/718609139099603/.test(tc),'PDF da fralda sem nome do médico e sem CNS (parte de baixo em branco)');
+    confere(await c.evaluate(D=>nomeArquivoDe(D,'LME'),Dc)==='Fraldas - ANA TESTE DA SILVA - 01-12-2026.pdf','nome do arquivo "Fraldas - Paciente - Data"');
+    const av=await c.evaluate(D=>conferenciaDe({...D,fr_tam:'XXG',fr_just:'x '.repeat(400),idade:'76',fr_faixa:'crianca'}),Dc);
+    confere(av.some(x=>/longa demais/.test(x))&&av.some(x=>/criança para paciente de 76/.test(x)),'conferência avisa justificativa longa e fralda de criança para adulto',av);
+    await c.click('#novo');confere(await c.evaluate(()=>modo())==='fralda','"Novo paciente" mantém o tipo Fraldas');
+    // mesmo cenário no modo novo
+    const n=await pagina('novo/',MED_ALNO);await n.click('[data-seg="modelo"] button[data-v="fralda"]');await n.fill('#cola',fixture('medico_at.txt'));await n.dispatchEvent('#cola','change');
+    await n.click('.step[data-ir="2"]');await n.click('#frCids .cid:has-text("G82.5")');await n.click('#frTempos .ch:has-text("Uso contínuo")');await n.click('#frFrases .ch:has-text("acamad")');await n.click('[data-seg="fr_tam"] button[data-v="G"]');
+    await n.evaluate(()=>{$('data').value='2026-12-01';});const Dn=await n.evaluate(()=>coletar());const tn=textoPDF(await pdfDe(n,{...Dn,editavel:''}));
+    const nm=t=>t.replace(/\s+/g,' ').trim();confere(nm(tc)===nm(tn),'fralda: PDF idêntico nos dois modos',nm(tc)===nm(tn)?'':{classico:nm(tc).slice(0,300),novo:nm(tn).slice(0,300)});
+    confere(!c._erros.length&&!n._erros.length,'fraldas sem erros de JavaScript',[...c._erros,...n._erros]);await c.close();await n.close();}
 }catch(e){falhas++;console.log('ERRO no roteiro de testes:',e.stack);}
 await b.close();servidor.close();
 console.log(`\nResultado: ${ok} verificações ok, ${falhas} falha(s).`);process.exit(falhas?1:0);})();

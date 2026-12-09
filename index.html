@@ -57,6 +57,7 @@ iframe{width:100%;height:80vh;border:1px solid var(--line);border-radius:8px;mar
 .chip .x{margin-left:2px;opacity:.7;font-weight:700}
 .chip.lab{border-style:dashed}
 body.m-ceaf .so-prsdor,body.m-prsdor .so-ceaf{display:none!important}
+body.m-fralda .so-prsdor,body.m-fralda .so-ceaf,body.m-fralda .nao-fralda,body:not(.m-fralda) .so-fralda{display:none!important}
 #dlgPrsdor::backdrop{background:rgba(0,0,0,.45)}
 fieldset.compacto{padding:8px 12px 10px}
 fieldset.compacto label{margin-top:2px}
@@ -106,27 +107,44 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
  <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button type="button" id="btnCola">Preencher campos</button><span class="hint" id="colaMsg"></span></div>
 </fieldset>
 
-<fieldset><legend>Tipo de LME</legend>
- <div class="opts"><label><input type="radio" name="modelo" value="ceaf" checked> CEAF (LME padrão)</label><label><input type="radio" name="modelo" value="prsdor"> Programa Paraná Sem Dor</label></div>
+<fieldset><legend>Tipo de documento</legend>
+ <div class="opts"><label><input type="radio" name="modelo" value="ceaf" checked> LME CEAF (padrão)</label><label><input type="radio" name="modelo" value="prsdor"> LME Programa Paraná Sem Dor</label><label><input type="radio" name="modelo" value="fralda"> Fraldas (Prefeitura de Guaíra)</label></div>
  <div id="modeloInfo" class="hint"></div>
 </fieldset>
 
 <fieldset><legend>Paciente</legend>
  <div class="row">
   <div class="w2"><label>3 · Nome completo *</label><input name="nome"></div>
-  <div><label>5 · Peso (kg) *</label><input name="peso" maxlength="6" inputmode="decimal"></div>
+  <div class="nao-fralda"><label>5 · Peso (kg) *</label><input name="peso" maxlength="6" inputmode="decimal"></div>
  </div>
- <div class="row">
+ <div class="row nao-fralda">
   <div class="w2"><label>4 · Nome da mãe *</label><input name="mae"></div>
   <div><label>6 · Altura (cm) *</label><input name="altura" maxlength="3" inputmode="numeric"></div>
  </div>
- <div class="row">
+ <div class="row nao-fralda">
   <div><label>CNS do paciente (para o TER)</label><input name="cnspac" maxlength="15" inputmode="numeric"></div>
   <div class="w2 so-prsdor"><label>3.1 · Nome social</label><input name="nomesocial"></div>
  </div>
 </fieldset>
 
-<fieldset><legend>7–8 · Medicamentos e quantidades *</legend>
+<fieldset class="so-fralda"><legend>Fraldas descartáveis — prescrição médica</legend>
+ <p class="hint">Formulário do protocolo municipal (Anexo 1). Saem preenchidos unidade, paciente, diagnóstico, tempo de uso, justificativa, tamanho e data. A identificação do médico fica para o carimbo e a parte de baixo ("Unidade de Saúde") fica em branco.</p>
+ <label>Diagnóstico / CID * — toque para escolher:</label>
+ <div id="frCids" class="chips"></div>
+ <div class="row" style="margin-top:6px"><div><label>CID-10</label><input name="fr_cid" maxlength="5" style="text-transform:uppercase"></div><div class="w2"><label>Diagnóstico</label><input name="fr_diag"></div></div>
+ <label>Tempo de uso *</label>
+ <div id="frTempos" class="chips" style="margin-bottom:6px"></div>
+ <input name="fr_tempo" placeholder="ex.: 6 meses">
+ <label>Justificativa médica *</label><textarea name="fr_just" style="min-height:90px"></textarea>
+ <div class="cnt" id="cntFr"></div>
+ <div class="hint" style="margin-top:2px">Frases rápidas — toque para incluir/retirar:</div>
+ <div id="frFrases" class="chips"></div>
+ <label>Tamanho *</label>
+ <div class="opts"><label><input type="radio" name="fr_faixa" value="adulto"> Adulto</label><label><input type="radio" name="fr_faixa" value="crianca"> Criança</label></div>
+ <div class="opts" id="frTams"><label><input type="radio" name="fr_tam" value="P"> P</label><label><input type="radio" name="fr_tam" value="M"> M</label><label><input type="radio" name="fr_tam" value="G"> G</label><label><input type="radio" name="fr_tam" value="XG"> XG</label><label id="frXXG"><input type="radio" name="fr_tam" value="XXG"> XXG (criança)</label></div>
+</fieldset>
+
+<fieldset class="nao-fralda"><legend>7–8 · Medicamentos e quantidades *</legend>
  <div class="hint">Mais usados — toque para incluir/retirar:</div>
  <div id="favMeds" class="chips" style="margin-bottom:10px"></div>
  <p class="hint">Ou digite parte do nome para buscar na lista oficial do CEAF. A quantidade do 1º mês vale para os 6 meses; "30" e "60" preenchem todos os meses de uma vez.</p>
@@ -135,7 +153,7 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
  <button type="button" id="maisLinha" style="margin-top:6px">+ Adicionar medicamento</button>
 </fieldset>
 
-<fieldset><legend>Diagnóstico</legend>
+<fieldset class="nao-fralda"><legend>Diagnóstico</legend>
  <div class="so-ceaf">
  <div class="row">
   <div><label>9 · CID-10 *</label><input name="cid" maxlength="5" style="text-transform:uppercase"></div>
@@ -186,7 +204,7 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
  <input name="tratdesc" placeholder="Relatar tratamentos (se Sim)">
 </fieldset>
 
-<fieldset><legend>Documentos e exames exigidos (SESA-PR)</legend>
+<fieldset class="nao-fralda"><legend>Documentos e exames exigidos (SESA-PR)</legend>
  <div class="opts"><label><input type="radio" name="tiposol" value="nova" checked>Solicitação inicial</label><label><input type="radio" name="tiposol" value="adequacao">Adequação</label><label><input type="radio" name="tiposol" value="renovacao">Renovação</label></div>
  <div id="docsLista" style="font-size:.92rem"></div>
  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">
@@ -195,7 +213,7 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
  </div>
 </fieldset>
 
-<fieldset><legend>Termo de Esclarecimento e Responsabilidade (TER)</legend>
+<fieldset class="nao-fralda"><legend>Termo de Esclarecimento e Responsabilidade (TER)</legend>
  <p class="hint">Os TERs marcados saem no mesmo PDF, logo depois do LME, com paciente, CNS, médico, CRM, local e data preenchidos.</p>
  <div id="terLista" class="opts" style="flex-direction:column;gap:4px"></div>
  <div id="terSemModelo"></div>
@@ -215,12 +233,12 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
  <p class="hint" style="margin:6px 0 0">Glicemia, HbA1c e TFG vêm do painel de exames (com a data); a justificativa é a anamnese. As caixinhas de fator de risco já vêm sugeridas pela anamnese — confira.</p>
 </fieldset>
 
-<fieldset><legend>13 · Atestado de capacidade *</legend>
+<fieldset class="nao-fralda"><legend>13 · Atestado de capacidade *</legend>
  <div class="opts"><label><input type="radio" name="incapaz" value="0">Paciente capaz</label><label><input type="radio" name="incapaz" value="1">Incapaz</label></div>
  <input name="resp" placeholder="Nome do responsável (se incapaz)">
 </fieldset>
 
-<fieldset><legend>Dados complementares (preenchidos pelo paciente/responsável)</legend>
+<fieldset class="nao-fralda"><legend>Dados complementares (preenchidos pelo paciente/responsável)</legend>
  <label>18 · Preenchidos por *</label>
  <div class="opts">
   <label><input type="radio" name="por" value="0">Paciente</label><label><input type="radio" name="por" value="1">Mãe</label>
@@ -249,7 +267,7 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
  <button type="button" class="pri" id="gen">Gerar PDF</button>
  <button type="button" id="share">📤 Compartilhar</button>
  <button type="button" id="prev">Pré-visualizar</button>
- <button type="button" id="outroMed" title="Mantém médico, paciente e exames; limpa medicamento, CID e justificativa">Outro medicamento (mesmo paciente)</button>
+ <button type="button" id="outroMed" class="nao-fralda" title="Mantém médico, paciente e exames; limpa medicamento, CID e justificativa">Outro medicamento (mesmo paciente)</button>
  <button type="button" id="novo">Novo paciente</button>
  <button type="button" id="limparTudo">Limpar tudo</button>
  <label style="display:flex;gap:6px;align-items:center;color:var(--fg);margin:0 4px" title="Os campos saem editáveis no PDF (Chrome, Acrobat)"><input type="checkbox" id="editavel" style="width:auto" checked> PDF editável</label>
@@ -337,7 +355,7 @@ document.getElementById('limparTudo').onclick=()=>{
   updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();clearTimeout(tRasc);apagarRascunho();document.getElementById('rascunhoBar').style.display='none';resumoMedico();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);
 };
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
-  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||/^pre_/.test(x.name))return;if(x.type==='checkbox'&&!x.name)return;if(x.type==='radio'||x.type==='checkbox')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();clearTimeout(tRasc);apagarRascunho();document.getElementById('rascunhoBar').style.display='none';fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);dataHoje();};
+  F.querySelectorAll('input,textarea').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||x.name==='modelo'||/^pre_/.test(x.name))return;if(x.type==='checkbox'&&!x.name)return;if(x.type==='radio'||x.type==='checkbox')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();clearTimeout(tRasc);apagarRascunho();document.getElementById('rascunhoBar').style.display='none';fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);dataHoje();};
 
 function setRadio(n,v){const r=F.querySelector(`[name="${n}"][value="${v}"]`);if(r)r.checked=true;}
 document.getElementById('btnCola').onclick=()=>{
@@ -388,6 +406,12 @@ montarPresets('selUni',UNIDADES,'uni');montarPresets('selMed',MEDICOS,'med');res
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
+  {v:'1.17.0',data:'--/--/----',hora:'--:--',novidades:[
+    'Novo tipo de documento: "Fraldas (Prefeitura de Guaíra)" — formulário de solicitação de fraldas descartáveis (Anexo 1 do protocolo municipal), nos dois modos.',
+    'Preenche unidade, nome do paciente, diagnóstico/CID, tempo de uso, justificativa, tamanho e data. A identificação do médico fica para o carimbo e a parte de baixo ("Unidade de Saúde") em branco.',
+    'CIDs com um toque: incontinência urinária (R32, N39.4), incontinência fecal (R15), Alzheimer/demência (G30.9, F00.9, F03), sequela de AVC (I69.4), Parkinson (G20), paralisia cerebral (G80.9), paraplegia (G82.2) e tetraplegia (G82.5).',
+    'Tempo de uso (3 meses, 6 meses, uso contínuo), frases rápidas para a justificativa e tamanho adulto/criança (sugerido pela idade).',
+    '"Novo paciente" mantém o tipo de documento escolhido.']},
   {v:'1.16.1',data:'06/12/2026',hora:'23:25',novidades:[
     'Anamnese longa demais: o contador avisa "NÃO CABE no campo 11" e a conferência antes de gerar também. No PDF o texto não invade mais o campo 12.',
     '"Novo paciente", "Limpar tudo" e "Outro medicamento" agora tiram da tela os avisos do paciente anterior (TER ausente, relatório DM2, CNS em vermelho).',
@@ -603,11 +627,12 @@ for(let k=1;k<=10;k++){const l=document.createElement('label');const r=document.
 function modo(){return (F.querySelector('[name=modelo]:checked')||{}).value||'ceaf';}
 let cidCeaf={cid:'',diag:''};
 function aplicarModelo(auto){
-  const P=modo()==='prsdor';document.body.classList.toggle('m-prsdor',P);document.body.classList.toggle('m-ceaf',!P);
+  const P=modo()==='prsdor',FR=modo()==='fralda';document.body.classList.toggle('m-prsdor',P);document.body.classList.toggle('m-ceaf',!P&&!FR);document.body.classList.toggle('m-fralda',FR);
   const info=document.getElementById('modeloInfo');
   if(P){if(!/^R52\.[12]$/.test($('cid').value))cidCeaf={cid:$('cid').value,diag:$('diag').value};const pc=(F.querySelector('[name=pcid]:checked')||{}).value||'';$('cid').value=pc;$('diag').value=PCID_DESC[pc]||'';
     info.textContent=(auto?'Paraná Sem Dor selecionado para '+auto+'. ':'')+'Usa o LME próprio do programa (CID R52.1/R52.2, CID secundário e anamnese com escala de dor).';}
-  else{if(/^R52\.[12]$/.test($('cid').value)){$('cid').value=cidCeaf.cid;$('diag').value=cidCeaf.diag;}info.textContent='';}
+  else{if(/^R52\.[12]$/.test($('cid').value)){$('cid').value=cidCeaf.cid;$('diag').value=cidCeaf.diag;}info.textContent=FR?'Formulário de solicitação de fraldas descartáveis (protocolo da Prefeitura de Guaíra). Usa só o nome do paciente e a unidade; o resto do LME fica de lado.':'';}
+  if(window.frPronto)montarFralda();
   atualizarCids();atualizarDocs();atualizarTers();
 }
 F.querySelectorAll('[name=modelo]').forEach(r=>r.addEventListener('change',()=>aplicarModelo()));
@@ -665,12 +690,12 @@ F.querySelectorAll('[name=lab_sexo]').forEach(r=>r.addEventListener('change',syn
 function labsDoPaciente(){if(PAC.idade&&!document.getElementById('lab_idade').value)document.getElementById('lab_idade').value=PAC.idade;
   if(PAC.sexo&&!F.querySelector('[name=lab_sexo]:checked')){const r=F.querySelector(`[name=lab_sexo][value=${PAC.sexo}]`);if(r)r.checked=true;}calcTFG();}
 // ---- CID sempre maiúsculo e com ponto: m199 -> M19.9 ----
-F.addEventListener('input',e=>{const n=e.target.name||'';if(n==='cid'||/^cidsec\d$/.test(n)){const f=fmtCID(e.target.value);if(f!==e.target.value)e.target.value=f;}},true);
+F.addEventListener('input',e=>{const n=e.target.name||'';if(n==='cid'||n==='fr_cid'||/^cidsec\d$/.test(n)){const f=fmtCID(e.target.value);if(f!==e.target.value)e.target.value=f;}},true);
 // ---- pré-visualização: fechar ----
 function fecharPreview(){const pv=document.getElementById('pv');pv.style.display='none';pv.removeAttribute('src');if(typeof urlPreview==='string'&&urlPreview){URL.revokeObjectURL(urlPreview);urlPreview='';}document.getElementById('pvBar').style.display='none';}
 document.getElementById('pvFechar').onclick=fecharPreview;
 // ---- rádios opcionais: clicar de novo na opção marcada desmarca (fica em branco) ----
-const DESMARCAVEIS=['incapaz','trat','por','raca','doctipo','pcid','dor30','eva','refrat','lab_sexo'];
+const DESMARCAVEIS=['fr_faixa','fr_tam','incapaz','trat','por','raca','doctipo','pcid','dor30','eva','refrat','lab_sexo'];
 const radioDe=t=>t&&(t.type==='radio'?t:(t.closest&&t.closest('label')?t.closest('label').querySelector('input[type=radio]'):null));
 F.addEventListener('pointerdown',e=>{const r=radioDe(e.target);if(r)r._era=r.checked;},true);
 F.addEventListener('click',e=>{const r=e.target;if(!(r instanceof HTMLInputElement)||r.type!=='radio'||!DESMARCAVEIS.includes(r.name))return;
@@ -710,7 +735,7 @@ F.addEventListener('input',e=>{if(['cnspac','cnsmed','docnum'].includes(e.target
 function confirmarConferencia(avisos){return new Promise(res=>{if(!avisos.length)return res(true);const dlg=document.getElementById('dlgConf'),ul=document.getElementById('confLista');ul.textContent='';
   avisos.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.append(li);});
   const fim=v=>{dlg.close();res(v);};document.getElementById('confGerar').onclick=()=>fim(true);document.getElementById('confVoltar').onclick=()=>fim(false);dlg.oncancel=()=>res(false);dlg.showModal();});}
-function avisosAntesDeGerar(){const falta=validar().map(v=>'Campo vazio: '+v);return falta.concat(conferenciaDe(coletar()));}
+function avisosAntesDeGerar(){if(modo()==='fralda')return conferenciaDe(coletar());const falta=validar().map(v=>'Campo vazio: '+v);return falta.concat(conferenciaDe(coletar()));}
 // ---- rascunho: guarda o LME em andamento neste navegador (some ao gerar o PDF ou ao limpar) ----
 const RKEY='lme-rascunho-classico';let tRasc=0,rascPronto=false;
 function lerRascunho(){try{return JSON.parse(localStorage.getItem(RKEY)||'null');}catch(e){return null;}}
@@ -737,6 +762,7 @@ const val=n=>{const e=$(n);if(!e)return '';if(e instanceof RadioNodeList)return 
 
 function validar(){
   const req={cnes:'CNES',nome:'Nome do paciente',mae:'Nome da mãe',peso:'Peso',altura:'Altura',med1:'Medicamento 1',cid:'CID-10',anamnese:'Anamnese',trat:'Tratamento prévio',incapaz:'Atestado de capacidade (13)',medico:'Médico',cnsmed:'CNS do médico',data:'Data'};
+  if(modo()==='fralda')return Object.entries({estab:'Unidade de saúde',nome:'Nome do paciente',fr_cid:'Diagnóstico/CID',fr_tempo:'Tempo de uso',fr_just:'Justificativa médica',fr_tam:'Tamanho da fralda',data:'Data'}).filter(([k])=>!val(k)).map(([,v])=>v);
   if(modo()==='prsdor'){delete req.cid;delete req.anamnese;Object.assign(req,{pcid:'CID R52.1/R52.2',dor30:'Dor > 30 dias',eva:'Escala EVA'});}
   return Object.entries(req).filter(([k])=>!val(k)).map(([,v])=>v);
 }
@@ -784,10 +810,39 @@ document.getElementById('share').onclick=async()=>{
 // app instalável (Chrome): registra o service worker quando servido pelo site
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 document.getElementById('prev').onclick=()=>run(false);
+// ---- Fraldas (Prefeitura de Guaíra) ----
+function chipFr(txt,on,fn){const b=document.createElement('span');b.className='chip'+(on?' on':'');b.tabIndex=0;b.textContent=txt;b.onclick=fn;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn();}};return b;}
+const avisaInput=n=>$(n).dispatchEvent(new Event('input',{bubbles:true}));
+function perfilFr(){const sx=PAC.sexo==='F'?'feminina':PAC.sexo==='M'?'masculino':'';if(!sx&&!PAC.idade)return '';return ('Paciente '+sx+(PAC.idade?', '+PAC.idade+' anos':'')).replace('Paciente ,','Paciente,').replace(/\s+/g,' ').trim();}
+const txtFr=fr=>PAC.sexo==='F'&&fr.f?fr.f:fr.m;
+function itensLinha1(t){const i=t.indexOf('\n');return (i<0?t:t.slice(0,i)).split(/,\s*/).map(x=>x.trim().toLowerCase());}
+function alternarFr(alvo){const ta=$('fr_just');const t=ta.value;const i=t.indexOf('\n');let pl=i<0?t:t.slice(0,i);const resto=i<0?'':t.slice(i);
+  if(itensLinha1(t).includes(alvo.toLowerCase()))pl=pl.split(/,\s*/).filter(x=>x.trim().toLowerCase()!==alvo.toLowerCase()).join(', ');
+  else pl=pl.trim()?pl.replace(/[\s,.;]+$/,'')+', '+alvo:alvo.charAt(0).toUpperCase()+alvo.slice(1);
+  ta.value=pl+resto;avisaInput('fr_just');}
+function montarFralda(){const cid=$('fr_cid').value.trim().toUpperCase();
+  const cb=document.getElementById('frCids');cb.textContent='';
+  FRALDA_CIDS.forEach(([c,d])=>cb.append(chipFr(c+' — '+d,cid===c,()=>{if(cid===c){$('fr_cid').value='';$('fr_diag').value='';}else{$('fr_cid').value=c;$('fr_diag').value=d;}avisaInput('fr_cid');})));
+  const tb=document.getElementById('frTempos');tb.textContent='';const tp=$('fr_tempo').value.trim();
+  FRALDA_TEMPOS.forEach(t=>tb.append(chipFr(t,tp===t,()=>{$('fr_tempo').value=tp===t?'':t;avisaInput('fr_tempo');})));
+  const fb=document.getElementById('frFrases');fb.textContent='';const just=$('fr_just').value;const pf=perfilFr();
+  if(pf)fb.append(chipFr(pf,just.startsWith(pf),()=>{const ta=$('fr_just'),t=ta.value;ta.value=t.startsWith('Paciente ')?t.replace(/^Paciente[^,\n]*(,\s*\d+\s*anos)?/,pf):pf+(t.trim()?', '+t.replace(/^\s+/,''):'');avisaInput('fr_just');}));
+  const itens=itensLinha1(just);FRASES_FRALDA.forEach(fr=>{const a=txtFr(fr);fb.append(chipFr(a,itens.includes(a.toLowerCase()),()=>alternarFr(a)));});
+  const fx=(F.querySelector('[name=fr_faixa]:checked')||{}).value;document.getElementById('frXXG').style.display=fx==='adulto'?'none':'';
+  if(fx==='adulto'&&(F.querySelector('[name=fr_tam]:checked')||{}).value==='XXG')F.querySelector('[name=fr_tam][value=XXG]').checked=false;
+  const a=avisoAnamnese(just,'fralda'),c=document.getElementById('cntFr');c.textContent=a.t;c.className='cnt'+(a.over?' over':'');}
+F.addEventListener('input',e=>{const n=e.target.name||'';if(n==='fr_cid'){const c=$('fr_cid').value.trim().toUpperCase();const h=FRALDA_CIDS.find(x=>x[0]===c);if(h)$('fr_diag').value=h[1];}
+  if(/^fr_/.test(n))montarFralda();});
+F.addEventListener('change',e=>{if(/^fr_/.test(e.target.name||''))montarFralda();});
+// faixa (adulto/criança) sugerida pela idade do prontuário
+function faixaDoPaciente(){if(!F.querySelector('[name=fr_faixa]:checked')){const f=faixaFralda(PAC.idade);if(f)F.querySelector(`[name=fr_faixa][value=${f}]`).checked=true;}montarFralda();}
+document.getElementById('btnCola').addEventListener('click',faixaDoPaciente);
+window.frPronto=true;montarFralda();
 // linhas de medicamento: reajusta depois de colar, recuperar rascunho, novo paciente etc.
 ['btnCola','rascRec'].forEach(id=>document.getElementById(id).addEventListener('click',()=>ajustarLinhas()));
 ['novo','limparTudo','outroMed'].forEach(id=>document.getElementById(id).addEventListener('click',()=>{if(!$('med1').value.trim())ajustarLinhas(true);
-  atualizarSemTer();atualizarRelDM2();validarDocs();updCnt();}));
+  atualizarSemTer();atualizarRelDM2();validarDocs();updCnt();montarFralda();}));
+document.getElementById('rascRec').addEventListener('click',()=>montarFralda());
 ajustarLinhas();
 </script>
 </body>

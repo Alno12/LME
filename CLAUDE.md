@@ -19,6 +19,8 @@
 - CIDs/documentos dos medicamentos principais: dapagliflozina, atorvastatina, clopidogrel, ciprofibrato, fenofibrato,
   mesalazina, codeína, oxibutinina, formoterol+budesonida (Alenia), gabapentina.
 - Geração do PDF (anamnese com várias linhas), aviso de novidades, botões "Novo paciente" e "Limpar tudo".
+- Fraldas (Prefeitura de Guaíra, `ter/fraldas.pdf`, desde a v1.17.0): só a parte do médico é preenchida; identificação do médico
+  fica para o carimbo e a parte de baixo ("Unidade de Saúde": CNS, D.N., endereço, telefone, parecer) fica SEMPRE em branco.
 
 ## Preferências do usuário
 - Telefone do paciente não é preenchido automaticamente.
