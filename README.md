@@ -16,6 +16,7 @@ Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.ht
 
 | Versão | Data e hora | Mudanças |
 |---|---|---|
+| 1.18.0 | 10/12/2026 13:14 | Novo tipo de documento: CRIE — imunobiológicos especiais (SESA-PR, `ter/crie.pdf`) nos dois modos — paciente, raça/cor e endereço do prontuário; doença de base com CID; vacinas sugeridas pela doença e idade (VPC20: NT 45/2026); telefone, registro vacinal e assinatura em branco |
 | 1.17.0 | 09/12/2026 09:13 | Novo tipo de documento: Fraldas (Prefeitura de Guaíra, `ter/fraldas.pdf`) nos dois modos — CIDs, tempo de uso, justificativa com frases, tamanho adulto/criança; identificação do médico e parte de baixo em branco; "Novo paciente" mantém o tipo |
 | 1.16.1 | 06/12/2026 23:25 | Correções da revisão: anamnese que não cabe no campo 11 (aviso e corte no quadro); tela limpa ao trocar de paciente; rascunho mantém meses/LDL à mão e CID do CEAF; Compartilhar apaga rascunho; Imprimir (modo novo) com conferência; frases/lista de medicamentos no núcleo; liberação de memória; +9 testes |
 | 1.16.0 | 03/12/2026 10:17 | Modo clássico: 2 linhas de medicamento + botão "Adicionar medicamento"; chips dos medicamentos mais usados (lista `MEDS_FAVORITOS` no núcleo, a mesma do modo novo); botões 30/60 por linha |
