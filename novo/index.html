@@ -86,6 +86,10 @@ section[data-step]{display:none}section[data-step].on{display:block}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .ch{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;background:#fff;cursor:pointer}
 .ch.on{background:var(--acc);border-color:var(--acc);color:#fff}.ch .x{margin-left:4px;opacity:.7}
+.cr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 10px;margin-bottom:8px}.cr-2{grid-column:span 2}.cr-chips{margin:4px 0 6px}
+.cr-vacs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 10px;margin:4px 0 6px}.cr-vac{display:flex;gap:6px;align-items:center}
+.cr-vac .cr-ck{flex:1}.cr-vac input[name^=vd_]{width:70px;flex:none}.cr-ck{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}.cr-det{margin:10px 0}.cr-det summary{cursor:pointer}
+#crieBox label.l{margin-top:10px}#crieBox textarea{margin-top:4px}.cr-tit{margin-bottom:6px}@media(max-width:600px){.cr-2{grid-column:auto}}
 .labs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px}
 .lab{border:1px solid var(--line);border-radius:9px;padding:4px 7px;background:#fbfcfe}
 .lab small{display:block;font-size:10.5px;color:var(--mut);font-weight:600}
@@ -159,7 +163,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
  <button type="button" class="step on" data-ir="1"><span class="n">1</span>Paciente</button>
  <button type="button" class="step" data-ir="2"><span class="n">2</span><span id="lbl2">Medicamento e justificativa</span></button>
  <button type="button" class="step" data-ir="3"><span class="n">3</span>Revisar e enviar</button>
- <div class="tipo">Tipo <span class="seg" data-seg="modelo"><button type="button" data-v="ceaf" class="on">CEAF</button><button type="button" data-v="prsdor">Paraná Sem Dor</button><button type="button" data-v="fralda">Fraldas</button></span></div>
+ <div class="tipo">Tipo <span class="seg" data-seg="modelo"><button type="button" data-v="ceaf" class="on">CEAF</button><button type="button" data-v="prsdor">Paraná Sem Dor</button><button type="button" data-v="fralda">Fraldas</button><button type="button" data-v="crie">CRIE</button></span></div>
 </nav>
 
 <div id="rasc"><span id="rascTxt" style="flex:1;min-width:220px"></span><button type="button" class="btn pri" id="rascRec" style="flex:none">Recuperar</button><button type="button" class="btn" id="rascDesc">Descartar</button></div>
@@ -184,18 +188,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div><label class="l">Sexo</label><span class="seg" data-seg="sexo"><button type="button" data-v="F">♀ Fem.</button><button type="button" data-v="M">♂ Masc.</button></span></div>
     <div><label class="l">Idade · nascimento</label><div style="display:flex;gap:6px"><input name="idade" inputmode="numeric" maxlength="3" style="max-width:70px"><input name="nasc" placeholder="dd/mm/aaaa" maxlength="10"></div></div>
     <div class="span2 nao-fralda"><label class="l">4 · Nome da mãe *</label><input name="mae"></div>
-    <div class="nao-fralda"><label class="l">5 · Peso (kg) *</label><input name="peso" inputmode="decimal" maxlength="6"></div>
-    <div class="nao-fralda"><label class="l">6 · Altura (cm) *</label><input name="altura" inputmode="numeric" maxlength="3"></div>
+    <div class="nao-fralda nao-crie"><label class="l">5 · Peso (kg) *</label><input name="peso" inputmode="decimal" maxlength="6"></div>
+    <div class="nao-fralda nao-crie"><label class="l">6 · Altura (cm) *</label><input name="altura" inputmode="numeric" maxlength="3"></div>
     <div class="nao-fralda"><label class="l">CNS do paciente</label><input name="cnspac" inputmode="numeric" maxlength="15"></div>
-    <div class="nao-fralda"><label class="l">21 · Documento</label><span class="seg" data-seg="doctipo"><button type="button" data-v="0">CPF</button><button type="button" data-v="1">CNS</button></span></div>
-    <div class="span2 nao-fralda"><label class="l">Número do documento</label><input name="docnum" inputmode="numeric"></div>
+    <div class="nao-fralda nao-crie"><label class="l">21 · Documento</label><span class="seg" data-seg="doctipo"><button type="button" data-v="0">CPF</button><button type="button" data-v="1">CNS</button></span></div>
+    <div class="span2 nao-fralda nao-crie"><label class="l">Número do documento</label><input name="docnum" inputmode="numeric"></div>
     <div class="span2 so-prsdor"><label class="l">3.1 · Nome social</label><input name="nomesocial"></div>
    </div>
-   <div class="grid g4 nao-fralda" style="margin-top:10px">
+   <div class="so-crie" id="criePac" style="margin-top:12px"></div>
+   <div class="grid g4 nao-fralda nao-crie" style="margin-top:10px">
     <div class="span2"><label class="l">13 · Paciente capaz? *</label><span class="seg" data-seg="incapaz" id="segIncapaz"><button type="button" data-v="0">Capaz</button><button type="button" data-v="1">Incapaz</button></span></div>
     <div class="span2" id="boxResp" style="display:none"><label class="l">Nome do responsável</label><input name="resp"></div>
    </div>
-   <details class="nao-fralda" style="margin-top:12px"><summary class="hint" style="cursor:pointer">Campos 18–22 (normalmente ficam em branco — o paciente preenche na farmácia)</summary>
+   <details class="nao-fralda nao-crie" style="margin-top:12px"><summary class="hint" style="cursor:pointer">Campos 18–22 (normalmente ficam em branco — o paciente preenche na farmácia)</summary>
     <div class="grid g4" style="margin-top:10px">
      <div class="span2"><label class="l">18 · Preenchido por</label><span class="seg" data-seg="por"><button type="button" data-v="0">Paciente</button><button type="button" data-v="1">Mãe</button><button type="button" data-v="2">Responsável</button><button type="button" data-v="3">Médico</button><button type="button" data-v="4">Outro</button></span></div>
      <div><label class="l">Outro: nome</label><input name="outronome"></div><div><label class="l">Outro: CPF</label><input name="outrocpf"></div>
@@ -231,7 +236,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div><label class="l">&nbsp;</label><span class="seg" data-seg="fr_tam"><button type="button" data-v="P">P</button><button type="button" data-v="M">M</button><button type="button" data-v="G">G</button><button type="button" data-v="XG">XG</button><button type="button" data-v="XXG" id="frXXG">XXG</button></span></div>
    </div>
   </div>
-  <div class="card nao-fralda">
+  <div class="card so-crie">
+   <h3>CRIE — imunobiológicos especiais <small>— ficha da SESA-PR; telefone, registro vacinal e assinatura ficam em branco</small></h3>
+   <div id="crieBox"></div>
+  </div>
+  <div class="card nao-fralda nao-crie">
    <h3>Medicamento <small>— seus mais usados</small></h3>
    <div class="fav" id="fav"></div>
    <div style="display:flex;gap:8px;margin-top:8px"><input id="busca" list="listaMeds" placeholder="🔍 Buscar outro medicamento da lista oficial…"><datalist id="listaMeds"></datalist></div>
@@ -309,7 +318,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
    <div id="semTer"></div>
    <div class="grid g4" style="margin-top:10px"><div><label class="l">16 · Data da solicitação</label><input name="data" type="date"></div></div>
   </div>
-  <div class="card nao-fralda">
+  <div class="card nao-fralda nao-crie">
    <h3>Paciente deve levar à farmácia <span class="seg" data-seg="tiposol" style="margin-left:auto"><button type="button" data-v="nova" class="on">Inicial</button><button type="button" data-v="adequacao">Adequação</button><button type="button" data-v="renovacao">Renovação</button></span></h3>
    <div id="docs"></div>
   </div>
@@ -320,9 +329,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </div>
   <div class="card">
    <h3>E agora?</h3>
-   <div class="grid g2"><button type="button" class="bigbtn nao-fralda" id="bOutro" style="text-align:left">＋ Outro medicamento<small>mesmo paciente · mantém dados e exames</small></button><button type="button" class="bigbtn" id="bProx" style="text-align:left">⟲ Próximo paciente<small>limpa tudo, mantém médico</small></button></div>
+   <div class="grid g2"><button type="button" class="bigbtn nao-fralda nao-crie" id="bOutro" style="text-align:left">＋ Outro medicamento<small>mesmo paciente · mantém dados e exames</small></button><button type="button" class="bigbtn" id="bProx" style="text-align:left">⟲ Próximo paciente<small>limpa tudo, mantém médico</small></button></div>
   </div>
-  <div class="banner warn nao-fralda">⚠️ <span><b>Lembrete:</b> assinar e carimbar o LME (campo 17) e o TER; o paciente assina o TER e o campo 23.</span></div>
+  <div class="banner warn nao-fralda nao-crie">⚠️ <span><b>Lembrete:</b> assinar e carimbar o LME (campo 17) e o TER; o paciente assina o TER e o campo 23.</span></div>
+  <div class="banner warn so-crie">⚠️ <span><b>Lembrete:</b> assinar e carimbar a ficha (Assinatura/Carimbo). O quadro de registro vacinal fica para a sala de vacina/CRIE.</span></div>
   <div class="banner warn so-fralda">⚠️ <span><b>Lembrete:</b> assinar e carimbar em "Identificação do médico". A parte de baixo ("Unidade de Saúde") é preenchida pela unidade.</span></div>
  </section>
 </div>
@@ -431,11 +441,10 @@ el('pvFechar').onclick=()=>{el('direita').classList.remove('aberta');el('pvFecha
 // ---------- tipo de LME ----------
 function trocarModelo(m,auto){st.modelo=m;document.body.classList.toggle('m-prsdor',m==='prsdor');
   document.querySelectorAll('[data-seg="modelo"] button').forEach(b=>b.classList.toggle('on',b.dataset.v===m));
-  document.querySelectorAll('.so-prsdor').forEach(x=>x.style.display=m==='prsdor'?'':'none');
-  document.querySelectorAll('.so-ceaf').forEach(x=>x.style.display=m==='ceaf'?'':'none');
-  document.querySelectorAll('.so-fralda').forEach(x=>x.style.display=m==='fralda'?'':'none');
-  document.querySelectorAll('.nao-fralda').forEach(x=>x.style.display=m==='fralda'?'none':'');
-  el('lbl2').textContent=m==='fralda'?'Fralda e justificativa':'Medicamento e justificativa';if(window.frPronto)montarFralda();
+  const tem=(x,c)=>x.classList.contains(c);
+  const vis=x=>!((tem(x,'so-prsdor')&&m!=='prsdor')||(tem(x,'so-ceaf')&&m!=='ceaf')||(tem(x,'so-fralda')&&m!=='fralda')||(tem(x,'so-crie')&&m!=='crie')||(tem(x,'nao-fralda')&&m==='fralda')||(tem(x,'nao-crie')&&m==='crie'));
+  document.querySelectorAll('.so-prsdor,.so-ceaf,.so-fralda,.so-crie,.nao-fralda,.nao-crie').forEach(x=>x.style.display=vis(x)?'':'none');
+  el('lbl2').textContent=m==='fralda'?'Fralda e justificativa':m==='crie'?'Doença e vacinas':'Medicamento e justificativa';if(window.frPronto)montarFralda();
   if(m==='prsdor'){if(!/^R52/.test($('cid').value))st.cidCeaf={cid:$('cid').value,diag:$('diag').value};}else if(/^R52/.test($('cid').value)){$('cid').value=st.cidCeaf.cid;$('diag').value=st.cidCeaf.diag;}
   atualizar();}
 trocarModelo('ceaf');
@@ -449,13 +458,15 @@ function preencherDoProntuario(t){
   else if(d.cns.length===15){setSeg('doctipo','1',true);$('docnum').value=d.cns;ok.push('CNS');}
   if(d.cns.length===15){$('cnspac').value=d.cns;}
   if(d.sexo)setSeg('sexo',/FEM/.test(d.sexo)?'F':'M',true);if(d.idade)$('idade').value=d.idade;if(d.nasc)$('nasc').value=d.nasc;
+  // ficha CRIE: raça/cor, CPF e endereço (telefone NÃO)
+  const cc=camposCrieDe(d);Object.entries(cc).forEach(([k,v])=>{if($(k)&&(v||'cr_end' in cc))$(k).value=v;});if(st.modelo==='crie'){if(cc.cr_end)ok.push('endereço');if(cc.cr_raca)ok.push('raça/cor');}
   const num=s=>parseFloat(String(s||'').replace(',','.'));
   if(num(d.peso)>0){$('peso').value=String(Math.round(num(d.peso)*10)/10).replace('.',',');ok.push('peso');}
   if(num(d.alt)>0){const a=num(d.alt);$('altura').value=String(Math.round(a<3?a*100:a));ok.push('altura');}
   // médico, CRM e estabelecimento NUNCA vêm do prontuário: valem só os escolhidos no card "Médico e estabelecimento"
   salvarMed();
-  const b=el('lido');b.classList.add('on');b.textContent=ok.length?'✓ Lido do prontuário: '+ok.join(', ')+'. Confira abaixo.':'Não reconheci o formato colado.';
-  el('cola').value='';montarFrases();faixaDaIdade();atualizar();
+  const b=el('lido');b.classList.add('on');if(st.modelo==='crie')ok.splice(0,ok.length,...ok.filter(x=>x!=='peso'&&x!=='altura'));b.textContent=ok.length?'✓ Lido do prontuário: '+ok.join(', ')+'. Confira abaixo.':'Não reconheci o formato colado.';
+  el('cola').value='';montarFrases();faixaDaIdade();if(window.crie){crie.sugerir();crie.pintar();}atualizar();
 }
 el('cola').addEventListener('paste',e=>{const t=(e.clipboardData||window.clipboardData).getData('text');if(t){e.preventDefault();preencherDoProntuario(t);}});
 el('cola').addEventListener('change',()=>{if(el('cola').value.trim())preencherDoProntuario(el('cola').value);});
@@ -468,9 +479,9 @@ function pintarPaciente(){const c=el('cartaoPac');c.textContent='';const nome=$(
   const info=document.createElement('div');const h=document.createElement('h2');h.textContent=nome||'Paciente sem nome';const meta=document.createElement('div');meta.className='meta';
   const tag=(t,c)=>{if(!t)return;const s=document.createElement('span');s.className='tag'+(c?' '+c:'');s.textContent=t;meta.append(s);};
   const sx=segVal('sexo');tag((sx?(sx==='F'?'♀ ':'♂ '):'')+($('idade').value?$('idade').value+' anos':''));
-  tag(($('peso').value?$('peso').value+' kg':'')+($('altura').value?' · '+$('altura').value+' cm':''));
+  if(st.modelo!=='crie')tag(($('peso').value?$('peso').value+' kg':'')+($('altura').value?' · '+$('altura').value+' cm':''));
   if($('mae').value)tag('Mãe: '+$('mae').value);if($('cnspac').value)tag('CNS '+$('cnspac').value);if($('docnum').value)tag((segVal('doctipo')==='1'?'CNS ':'CPF ')+$('docnum').value);
-  const inc=segVal('incapaz');if(st.modelo!=='fralda')tag(inc==='0'?'Capaz':inc==='1'?'Incapaz — resp.: '+($('resp').value||'?'):'Capaz? (campo 13)',inc?'ok':'warn');
+  const inc=segVal('incapaz');if(st.modelo!=='fralda'&&st.modelo!=='crie')tag(inc==='0'?'Capaz':inc==='1'?'Incapaz — resp.: '+($('resp').value||'?'):'Capaz? (campo 13)',inc?'ok':'warn');
   info.append(h,meta);const ed=document.createElement('button');ed.type='button';ed.className='link';ed.style.marginLeft='auto';ed.textContent='Editar ✎';ed.onclick=()=>irPara(1);
   p.append(av,info,ed);c.append(p);}
 
@@ -578,11 +589,13 @@ function coletar(){const D={};[...F.elements].forEach(x=>{if(x.name&&!(x.name in
   st.meds.forEach((m,i)=>{D['med'+(i+1)]=m.nome;m.q.forEach((q,k)=>D[`q${i+1}_${k+1}`]=q);});
   const nomes=st.meds.map(m=>m.nome);D.modelo=st.modelo;D.ters=tersDe(nomes,D.cid,st.modelo).filter(k=>!st.terOff.has(k));
   D.relatorios=D.rel_incluir?relatoriosDe(nomes,D.cid,st.modelo):[];
-  D.editavel=(()=>{try{return localStorage.getItem('lme-editavel')!=='0';}catch(e){return true;}})();D.incluirChecklist=st.modelo!=='fralda'&&!!st.incluirChecklist;D.checklist=checklistDe(nomes,D.cid,segVal('tiposol')||'nova');return D;}
+  D.editavel=(()=>{try{return localStorage.getItem('lme-editavel')!=='0';}catch(e){return true;}})();D.incluirChecklist=st.modelo!=='fralda'&&st.modelo!=='crie'&&!!st.incluirChecklist;D.checklist=checklistDe(nomes,D.cid,segVal('tiposol')||'nova');return D;}
 function pendencias(D){const P=st.modelo==='prsdor';const L=[];
   const ok=(c,t,passo,campo)=>L.push({ok:!!c,t,passo,campo});
   if(st.modelo==='fralda'){ok(D.nome,'Nome do paciente',1,'nome');ok(D.estab,'Unidade de saúde',0);ok(D.fr_cid,'Diagnóstico/CID',2,'fr_cid');ok(D.fr_tempo,'Tempo de uso',2,'fr_tempo');
     ok(D.fr_just,'Justificativa médica',2,'fr_just');ok(D.fr_faixa&&D.fr_tam,'Tamanho da fralda',2);ok(D.data,'Data',3,'data');return L;}
+  if(st.modelo==='crie'){ok(D.nome&&D.mae,'Paciente e mãe',1,'nome');ok(D.nasc,'Data de nascimento',1,'nasc');ok(D.cnes&&D.medico,'Médico e CNES',0);ok(D.cr_end,'Endereço',1,'cr_end');
+    ok(D.cr_doenca,'Doença de base com CID',2,'cr_doenca');ok(CRIE_VACINAS.some(([id])=>D['vc_'+id]==='1'),'Imunobiológico marcado',2);ok(D.data,'Data',3,'data');return L;}
   ok(D.nome&&D.mae,'Paciente e mãe',1,'nome');ok(D.peso&&D.altura,'Peso e altura',1,'peso');ok(D.incapaz,'Capaz / incapaz (campo 13)',1);
   ok(D.cnes&&D.medico&&D.cnsmed,'Médico, CNS e CNES',0);ok(D.med1&&D.q1_1,'Medicamento e quantidade',2);
   if(P){ok(D.pcid,'CID R52.1 / R52.2',2);ok(D.dor30&&D.eva,'Dor > 30 dias e escala EVA',2);}
@@ -601,7 +614,7 @@ function atualizar(){atualizarRel();const D=coletar();pintarStatus(D);if(st.pass
 async function atualizarPrevia(forcar){const D=coletar();if(!D.nome&&!D.med1){el('pv').style.display='none';el('pvVazio').style.display='';return;}
   const dir=el('direita');if(!forcar&&getComputedStyle(dir).display==='none')return;
   try{const bytes=await gerarPDF(D);await desenharPaginas(bytes);el('pv').style.display='flex';el('pvVazio').style.display='none';
-    el('pvInfo').textContent=st.modelo==='fralda'?'Fraldas (Prefeitura)':(D.ters.length?'LME + '+D.ters.length+' TER':'LME')+(D.relatorios.length?' + relatório':'')+(D.incluirChecklist?' + checklist':'');}catch(e){el('pvInfo').textContent='prévia: '+e.message;}}
+    el('pvInfo').textContent=st.modelo==='fralda'?'Fraldas (Prefeitura)':st.modelo==='crie'?'Ficha CRIE':(D.ters.length?'LME + '+D.ters.length+' TER':'LME')+(D.relatorios.length?' + relatório':'')+(D.incluirChecklist?' + checklist':'');}catch(e){el('pvInfo').textContent='prévia: '+e.message;}}
 
 // desenha as páginas do PDF com o pdf.js (a prévia não depende do leitor de PDF do navegador)
 let geracaoPrev=0;
@@ -617,7 +630,7 @@ async function desenharPaginas(bytes){const minha=++geracaoPrev;const lib=window
 function pintarRevisao(){const D=coletar();const nomes=st.meds.map(m=>m.nome);
   el('resumoTit').textContent=(pendencias(D).every(x=>x.ok)?'Tudo certo para ':'Quase lá: ')+(D.nome||'paciente');
   el('okIco').textContent=pendencias(D).every(x=>x.ok)?'✓':'!';el('okIco').style.background=pendencias(D).every(x=>x.ok)?'var(--okb)':'var(--warnb)';
-  el('resumoSub').textContent=st.modelo==='fralda'?['Fraldas descartáveis',D.fr_cid&&(D.fr_cid+' '+(D.fr_diag||'')),D.fr_tempo,D.fr_tam&&('tamanho '+D.fr_tam+' '+(D.fr_faixa==='crianca'?'(criança)':'(adulto)'))].filter(Boolean).join(' · '):[st.meds.map(m=>m.nome.split('(')[0].trim()+(m.q[0]?' · '+m.q[0]+'/mês':'')).join(' + '),D.cid&&(D.cid+' '+(D.diag||'')),D.checklist.nomeTipo,st.modelo==='prsdor'?'Paraná Sem Dor':'CEAF'].filter(Boolean).join(' · ');
+  el('resumoSub').textContent=st.modelo==='crie'?['Ficha CRIE',(D.cr_doenca||'').split('\n')[0],CRIE_VACINAS.filter(([id])=>D['vc_'+id]==='1').map(([id,n])=>n+(D['vd_'+id]?' ('+D['vd_'+id]+')':'')).join(', ')].filter(Boolean).join(' · '):st.modelo==='fralda'?['Fraldas descartáveis',D.fr_cid&&(D.fr_cid+' '+(D.fr_diag||'')),D.fr_tempo,D.fr_tam&&('tamanho '+D.fr_tam+' '+(D.fr_faixa==='crianca'?'(criança)':'(adulto)'))].filter(Boolean).join(' · '):[st.meds.map(m=>m.nome.split('(')[0].trim()+(m.q[0]?' · '+m.q[0]+'/mês':'')).join(' + '),D.cid&&(D.cid+' '+(D.diag||'')),D.checklist.nomeTipo,st.modelo==='prsdor'?'Paraná Sem Dor':'CEAF'].filter(Boolean).join(' · ');
   el('nomeArq').textContent=nomeArquivoDe(D,'LME');
   // opções
   const op=el('opcoes');op.textContent='';
@@ -628,7 +641,7 @@ function pintarRevisao(){const D=coletar();const nomes=st.meds.map(m=>m.nome);
   pintarSemTer(D);
   if(relatoriosDe(nomes,D.cid,st.modelo).length)opt($('rel_incluir').checked,'Relatório específico DM2','paciente, critérios, exames e justificativa',v=>{$('rel_incluir').checked=v;});
   opt(localStorage.getItem('lme-editavel')!=='0','PDF editável','corrigir no Chrome/Acrobat',v=>{try{localStorage.setItem('lme-editavel',v?'1':'0');}catch(e){}});
-  if(st.modelo!=='fralda')opt(!!st.incluirChecklist,'Checklist junto','1 folha a mais com os documentos',v=>st.incluirChecklist=v);
+  if(st.modelo!=='fralda'&&st.modelo!=='crie')opt(!!st.incluirChecklist,'Checklist junto','1 folha a mais com os documentos',v=>st.incluirChecklist=v);
   // documentos
   const box=el('docs');box.textContent='';const C=D.checklist;
   if(C.aviso){const w=document.createElement('div');w.className='banner warn';w.textContent=C.aviso;box.append(w);}
@@ -652,7 +665,7 @@ document.querySelector('[data-seg="doctipo"]').addEventListener('click',()=>setT
 function confirmarConferencia(avisos){return new Promise(res=>{if(!avisos.length)return res(true);const dlg=el('dlgConf'),ul=el('confLista');ul.textContent='';
   avisos.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.append(li);});
   const fim=v=>{dlg.close();res(v);};el('confGerar').onclick=()=>fim(true);el('confVoltar').onclick=()=>fim(false);dlg.oncancel=()=>res(false);dlg.showModal();});}
-function avisosAntesDeGerar(D){if(st.modelo==='fralda')return conferenciaDe(D);return pendencias(D).filter(x=>!x.ok).map(x=>'Falta: '+x.t).concat(conferenciaDe(D));}
+function avisosAntesDeGerar(D){if(st.modelo==='fralda'||st.modelo==='crie')return conferenciaDe(D);return pendencias(D).filter(x=>!x.ok).map(x=>'Falta: '+x.t).concat(conferenciaDe(D));}
 // ---------- TER sem modelo automático ----------
 function pintarSemTer(D){const box=el('semTer');if(!box)return;box.textContent='';
   tersSemModelo(st.meds.map(m=>m.nome),D.cid,st.modelo).forEach(t=>{const d=document.createElement('div');d.className='semter';d.append('⚠ Sem TER automático para '+t.med.split('(')[0].trim()+'. ');
@@ -663,13 +676,14 @@ function apagarRascunho(){try{localStorage.removeItem(RKEY);}catch(e){}}
 function salvarRascunho(){if(!rascPronto)return;const campos={};[...F.elements].forEach(x=>{if(!x.name)return;campos[x.name]=x.type==='checkbox'?x.checked:x.value;});
   if(!(campos.nome||'').trim()&&!st.meds.length){apagarRascunho();return;}
   const labs={};LABS.forEach(([id])=>labs[id]=el(id).value);labs.lab_data=el('lab_data').value;labs._ldlManual=!!el('lab_ldl').dataset.manual;
-  try{localStorage.setItem(RKEY,JSON.stringify({t:Date.now(),campos,labs,seg:st.seg,meds:st.meds,modelo:st.modelo,terOff:[...st.terOff],incluirChecklist:!!st.incluirChecklist,passo:st.passo,cidCeaf:st.cidCeaf}));}catch(e){}}
+  try{localStorage.setItem(RKEY,JSON.stringify({t:Date.now(),campos,labs,seg:st.seg,meds:st.meds,modelo:st.modelo,terOff:[...st.terOff],incluirChecklist:!!st.incluirChecklist,passo:st.passo,cidCeaf:st.cidCeaf,manual:[...F.querySelectorAll('[data-manual]')].map(x=>x.name).filter(Boolean)}));}catch(e){}}
 function agendarRascunho(){clearTimeout(tRasc);tRasc=setTimeout(salvarRascunho,700);}
 F.addEventListener('input',agendarRascunho);F.addEventListener('change',agendarRascunho);document.addEventListener('click',e=>{if(e.target.closest('.seg,.fv,.cid,.ch,.qty,.rm,#bOutro'))agendarRascunho();});
 function recuperarRascunho(r){const c=r.campos||{};[...F.elements].forEach(x=>{if(!x.name||!(x.name in c))return;if(x.type==='checkbox')x.checked=!!c[x.name];else x.value=c[x.name];});
   Object.entries(r.labs||{}).forEach(([id,v])=>{const e=el(id);if(e)e.value=v;});if((r.labs||{})._ldlManual)el('lab_ldl').dataset.manual='1';else delete el('lab_ldl').dataset.manual;
+  F.querySelectorAll('[name^=vc_][data-manual],[name^=vd_][data-manual],[name^=cr_][data-manual]').forEach(x=>delete x.dataset.manual);(r.manual||[]).forEach(n=>{const e=F.querySelector('[name="'+n+'"]');if(e&&/^(vc_|vd_|cr_)/.test(n))e.dataset.manual='1';});
   if(r.cidCeaf)st.cidCeaf=r.cidCeaf;st.meds=r.meds||[];st.terOff=new Set(r.terOff||[]);st.incluirChecklist=!!r.incluirChecklist;Object.entries(r.seg||{}).forEach(([k,v])=>setSeg(k,v,true));
-  trocarModelo(r.modelo||'ceaf');if((r.modelo||'ceaf')==='prsdor'){}aoMudar('incapaz');aoMudar('trat');pintarMeds();montarFrases();montarFralda();validarDocs();el('rasc').style.display='none';irPara(r.passo||1);atualizar();}
+  trocarModelo(r.modelo||'ceaf');if((r.modelo||'ceaf')==='prsdor'){}aoMudar('incapaz');aoMudar('trat');pintarMeds();montarFrases();montarFralda();validarDocs();if(window.crie)crie.pintar();el('rasc').style.display='none';irPara(r.passo||1);atualizar();}
 (()=>{let r=null;try{r=JSON.parse(localStorage.getItem(RKEY)||'null');}catch(e){}rascPronto=true;if(!r||!r.campos)return;if(Date.now()-r.t>7*864e5){apagarRascunho();return;}
   const q=new Date(r.t),hoje=new Date().toDateString()===q.toDateString();
   el('rascTxt').textContent='📝 Há um LME em andamento'+(r.campos.nome?' de '+r.campos.nome:'')+((r.meds||[])[0]?' ('+r.meds[0].nome.split('(')[0].trim()+')':'')+', salvo '+(hoje?'hoje às ':'em '+q.toLocaleDateString('pt-BR')+' às ')+q.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Recuperar?';
@@ -691,10 +705,10 @@ function outroMedicamento(){st.meds=[];['cid','diag','cidsec1','cidsec2','cidsec
   const ls=$('anamnese').value.split('\n');const pri=ls[0]&&!ehLinhaExame(ls[0])?ls[0]:'';$('anamnese').value=[pri,...ls.filter(ehLinhaExame)].filter(Boolean).join('\n');
   relTocado.clear();trocarModelo('ceaf');pintarMeds();montarFrases();avisar('');irPara(2);}
 function proximoPaciente(){if(!confirm('Limpar os dados do paciente? (o médico continua salvo)'))return;
-  [...F.elements].forEach(x=>{if(!x.name||x.name==='data')return;if(x.type==='checkbox')x.checked=x.defaultChecked;else if(x.tagName==='INPUT'||x.tagName==='TEXTAREA')x.value='';});relTocado.clear();
+  [...F.elements].forEach(x=>{if(!x.name||x.name==='data')return;if(x.type==='checkbox')x.checked=x.defaultChecked;else if(x.tagName==='INPUT'||x.tagName==='TEXTAREA'||(x.tagName==='SELECT'&&/^cr_/.test(x.name)))x.value='';if(/^(vc_|vd_|cr_)/.test(x.name))delete x.dataset.manual;});relTocado.clear();
   LABS.forEach(([id])=>{el(id).value='';delete el(id).dataset.manual;});el('lab_data').value='';
   Object.keys(st.seg).forEach(k=>setSeg(k,'',true));setSeg('tiposol','nova',true);st.meds=[];st.terOff.clear();st.jaPerguntado.clear();st.incluirChecklist=false;
-  el('lido').classList.remove('on');clearTimeout(tRasc);apagarRascunho();el('rasc').style.display='none';[...document.querySelectorAll('.dica-erro')].forEach(x=>x.remove());[...document.querySelectorAll('.invalido')].forEach(x=>x.classList.remove('invalido'));dataHoje();trocarModelo(st.modelo);pintarMeds();montarFrases();avisar('');aoMudar('incapaz');aoMudar('trat');irPara(1);}
+  el('lido').classList.remove('on');clearTimeout(tRasc);apagarRascunho();el('rasc').style.display='none';[...document.querySelectorAll('.dica-erro')].forEach(x=>x.remove());[...document.querySelectorAll('.invalido')].forEach(x=>x.classList.remove('invalido'));dataHoje();trocarModelo(st.modelo);pintarMeds();montarFrases();if(window.crie)crie.pintar();avisar('');aoMudar('incapaz');aoMudar('trat');irPara(1);}
 el('bOutro').onclick=outroMedicamento;el('bProx').onclick=proximoPaciente;el('btnNovo').onclick=proximoPaciente;
 
 // ---------- Fraldas (Prefeitura de Guaíra) ----------
@@ -716,6 +730,9 @@ function montarFralda(){const cid=$('fr_cid').value.trim().toUpperCase();
   const a=avisoAnamnese(just,'fralda');el('cntFr').textContent=a.t;el('cntFr').style.color=a.over?'var(--err)':'';}
 function faixaDaIdade(){if(!segVal('fr_faixa')){const f=faixaFralda($('idade').value);if(f)setSeg('fr_faixa',f,true);}if(window.frPronto)montarFralda();}
 window.frPronto=true;montarFralda();
+
+// ---------- CRIE (cartão montado pelo núcleo) ----------
+window.crie=montarCartaoCrie(el('crieBox'),{boxPac:el('criePac'),lbl:'l',hint:'hint',cnt:'hint',chip:(t,on,fn)=>botao('ch',on,fn,t)});
 
 // ---------- início ----------
 dataHoje();pintarMeds();montarFrases();irPara(1);atualizar();

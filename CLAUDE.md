@@ -21,6 +21,8 @@
 - Geração do PDF (anamnese com várias linhas), aviso de novidades, botões "Novo paciente" e "Limpar tudo".
 - Fraldas (Prefeitura de Guaíra, `ter/fraldas.pdf`, desde a v1.17.0): só a parte do médico é preenchida; identificação do médico
   fica para o carimbo e a parte de baixo ("Unidade de Saúde": CNS, D.N., endereço, telefone, parecer) fica SEMPRE em branco.
+- CRIE (SESA-PR, `ter/crie.pdf`, desde a v1.18.0): raça/cor e endereço vêm do prontuário; telefone, quadro de registro vacinal
+  e assinatura ficam SEMPRE em branco. Vacinas são só SUGERIDAS pela doença/idade (VPC20: NT 45/2026) e o médico confere.
 
 ## Preferências do usuário
 - Telefone do paciente não é preenchido automaticamente.

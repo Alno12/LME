@@ -28,6 +28,7 @@ function parseCadastro(t){
   d.sexo=get(/^Sexo\s*:/i).toUpperCase();
   const dn=get(/^Data de nascimento[^:]*:/i);d.idade=(dn.match(/(\d+)\s*ano/)||[])[1]||'';d.nasc=(dn.match(/\d{2}\/\d{2}\/\d{4}/)||[])[0]||'';
   d.alergia=get(/^Alergias\s*:?$/i);
+  d.endereco=parseEndereco(get(/^Endere[cç]o\s*:/i));d.complemento=complementoDe(t);
   // doenças crônicas (PPDC)
   const dc=new Set();if(/PPDC DM|diab[eé]tic/i.test(t))dc.add('DM');if(/PPDC HA|hipertens/i.test(t))dc.add('HAS');
   d.negaAlergMed=/Medicamentos\s*:\s*NEGA/i.test(t);d.outros=get(/^Outros\s*:/i);d.dc=[...dc];
@@ -123,7 +124,7 @@ const ehPrsdor=nome=>{const n=semAc(nome).replace(/^prsdor\s+/,'');return PRSDOR
 
 // TERs que se aplicam (modelo 'prsdor': só o do programa; CEAF: pelos protocolos, filtrando pelo CID)
 function tersDe(nomes,cidAt,modelo){
-  if(modelo==='fralda')return [];
+  if(modelo==='fralda'||modelo==='crie')return [];
   nomes=nomes.map(n=>String(n||'').trim()).filter(Boolean);cidAt=String(cidAt||'').trim().toUpperCase();
   if(modelo==='prsdor')return nomes.some(ehPrsdor)?['prsdor']:[];
   const out=[];
@@ -244,7 +245,7 @@ async function paginaChecklist(doc,font,bold,D){
 // Relatório DM2 da dapagliflozina: entra quando há dapagliflozina e CID E11.x (modo CEAF).
 const RELATORIOS={dm2:{arquivo:'ter/rel_dm2.pdf',titulo:'Relatório médico específico DM2 (dapagliflozina)'}};
 function relatoriosDe(nomes,cidAt,modelo){
-  if(modelo==='prsdor'||modelo==='fralda')return [];
+  if(modelo==='prsdor'||modelo==='fralda'||modelo==='crie')return [];
   const temDapa=nomes.some(n=>semAc(n).replace(/^prsdor\s+/,'').startsWith('dapagliflozina'));
   return temDapa&&/^E11/.test(String(cidAt||'').trim().toUpperCase())?['dm2']:[];
 }
@@ -291,7 +292,7 @@ async function paginaRelDM2(doc,E,font,bold,D){
 
 // ---- TER que a ferramenta não preenche: link para baixar o modelo oficial (SESA-PR) ----
 const PAGINA_SESA='https://api.saude.pr.gov.br/governo-digital/farmacia/consulta';
-function tersSemModelo(nomes,cidAt,modelo){const out=[];if(modelo==='fralda')return out;
+function tersSemModelo(nomes,cidAt,modelo){const out=[];if(modelo==='fralda'||modelo==='crie')return out;
   nomes.map(n=>String(n||'').trim()).filter(Boolean).forEach(nome=>{if(tersDe([nome],cidAt,modelo).length)return;
     const {docs}=protocolosDe([nome],cidAt);let link='';
     docs.forEach(d=>d.docs.forEach(x=>{if(!link&&/termo de esclarecimento/i.test(x.d)&&/^https:\/\/www\.documentador\.pr\.gov\.br\//.test(x.link||''))link=x.link;}));
@@ -351,6 +352,178 @@ function conferenciaFralda(D){const val=k=>vD(D,k),av=[];
   if(val('data')){const hoje=new Date();hoje.setHours(0,0,0,0);const dd=new Date(val('data')+'T00:00:00');if(dd>hoje)av.push('Data no futuro');else if((hoje-dd)/864e5>30)av.push('Data com mais de 30 dias');}
   return av;}
 
+// ---- CRIE: Formulário de Solicitação de Imunobiológicos Especiais (SESA-PR, 2026) ----
+// Sai preenchido: unidade/CNES e médico/CRM (do card), paciente, raça/cor e endereço (do prontuário), doença de base,
+// medicamentos, situações especiais, vacinas e data. Telefone, registro vacinal/observações e assinatura ficam EM BRANCO.
+const CRIE_VACINAS=[['hib','Hib'],['menc','Meningocócica C'],['vip','Pólio inativada (VIP)'],['hepa','Hepatite A'],['acwy','Meningocócica ACWY'],['dtpa','Tríplice acelular (dTpa)'],
+  ['hepb','Hepatite B'],['pn13','Pneumocócica 13'],['vtv','Tríplice viral (VTV)'],['hexa','Hexavalente'],['pn20','Pneumocócica 20'],['vari','Varicela']];
+// condição → vacinas SUGERIDAS (o médico confere). 'p' = doses da VPC20 pela idade; 't' = esquema do TCTH
+// (VPC20: Nota Técnica 45/2026-CGICI/DPNI/SVSA/MS; demais: Manual dos CRIE)
+const CRIE_CONDICOES=[
+  {t:'Diabetes mellitus',cid:'E11.9',v:{pn20:'p'}},{t:'DPOC / pneumopatia crônica',cid:'J44.9',v:{pn20:'p'}},
+  {t:'Asma persistente moderada ou grave',cid:'J45.9',v:{pn20:'p'}},{t:'Cardiopatia crônica',cid:'I50.9',v:{pn20:'p'}},
+  {t:'Doença renal crônica',cid:'N18.9',v:{pn20:'p',hepb:4}},{t:'Hepatopatia crônica',cid:'K74.6',v:{pn20:'p',hepa:2}},
+  {t:'Doença neurológica crônica incapacitante',cid:'',v:{pn20:'p'}},{t:'HIV/aids',cid:'B24',v:{pn20:'p',hepa:2,acwy:2}},
+  {t:'Neoplasia em tratamento',cid:'C80.9',v:{pn20:'p'}},{t:'Imunodepressão por medicamento',cid:'D84.8',v:{pn20:'p'}},
+  {t:'Asplenia anatômica ou funcional',cid:'D73.0',v:{pn20:'p',acwy:2,hib:1}},{t:'Transplante de órgão sólido',cid:'Z94.9',v:{pn20:'p',hepa:2}},
+  {t:'Transplante de medula óssea (TCTH)',cid:'Z94.8',v:{pn20:'t'}},{t:'Síndrome de Down',cid:'Q90.9',v:{pn20:'p'}},
+  {t:'Fibrose cística',cid:'E84.9',v:{pn20:'p',hepa:2}},{t:'Implante coclear',cid:'Z96.2',v:{pn20:'p'}},
+  {t:'Fístula liquórica / DVP',cid:'G96.0',v:{pn20:'p'}},{t:'Imunodeficiência primária',cid:'D84.9',v:{pn20:'p'}},
+  {t:'Prematuridade',cid:'P07.3',v:{pn20:'p'}}];
+const linhaCondicao=c=>c.t+(c.cid?' — CID '+c.cid:'');
+// idade em meses na data da solicitação (nascimento dd/mm/aaaa)
+function mesesDeIdade(nasc,dataISO){const m=String(nasc||'').match(/(\d{2})\/(\d{2})\/(\d{4})/);if(!m)return null;const r=dataISO?new Date(dataISO+'T00:00:00'):new Date();
+  let n=(r.getFullYear()-(+m[3]))*12+(r.getMonth()+1-(+m[2]));if(r.getDate()<+m[1])n--;return n>=0?n:null;}
+const idadeTexto=me=>me==null?'':me<24?me+(me===1?' mês':' meses'):Math.floor(me/12)+' anos';
+// VPC20 (NT 45/2026): 2–6 m 3 doses + reforço; 7–11 m 2 + reforço; 12–59 m 2 doses; 5 anos ou mais dose única; TCTH (a partir de 12 m) 3 doses
+function dosesVPC20(me,tcth){if(me==null)return tcth?3:1;if(me<2)return '';if(tcth&&me>=12)return 3;return me<=6?4:me<=11?3:me<60?2:1;}
+function sugestoesCrie(texto,meses){const t=String(texto||'').toLowerCase(),s={};
+  CRIE_CONDICOES.forEach(c=>{if(!t.includes(c.t.toLowerCase()))return;Object.entries(c.v).forEach(([k,d])=>{const n=d==='p'?dosesVPC20(meses):d==='t'?dosesVPC20(meses,true):d;
+    if(!(k in s)||(+n||0)>(+s[k]||0))s[k]=n;});});return s;}
+// endereço do cadastro: "RUA X, 100 - 85900000, BAIRRO / CIDADE - PR"
+function parseEndereco(s){const e={};s=String(s||'').replace(/\s+/g,' ').trim();if(!s)return e;let esq=s;
+  const m=s.match(/^(.*)\/\s*([^\/]*?)\s*-\s*([A-Za-z]{2})\s*$/);if(m){esq=m[1].trim();e.mun=m[2].trim();e.uf=m[3].toUpperCase();}
+  const c=esq.match(/\b(\d{5})-?(\d{3})\b/);if(c){e.cep=c[1]+'-'+c[2];esq=esq.slice(0,c.index)+esq.slice(c.index+c[0].length);}
+  const p=esq.split(',').map(x=>x.replace(/^[\s\-–]+|[\s\-–]+$/g,'')).filter(Boolean);
+  if(p.length){e.rua=p[0];const r=p.slice(1);
+    if(r.length&&/^(\d+[A-Za-z]?|S\/?N)\b/i.test(r[0]))e.num=r.shift();if(r.length)e.bairro=r[r.length-1];}
+  return e;}
+// complemento: "RG: <tab>Complemento:" com os valores na(s) linha(s) seguinte(s), na mesma coluna
+function complementoDe(t){const R=String(t||'').split(/\r?\n/);
+  for(let i=0;i<R.length;i++){if(!/Complemento\s*:/i.test(R[i]))continue;
+    const so=R[i].match(/^\s*Complemento\s*:\s*(.*)$/i);if(so&&so[1].trim())return so[1].trim();
+    const col=R[i].split('\t').findIndex(c=>/Complemento\s*:/i.test(c));const bl=[];
+    for(let j=i+1;j<R.length&&j<=i+3;j++){if(/\S.*:\s*$/.test(R[j]))break;bl.push(R[j]);}
+    const txt=bl.join('\n');if(txt.includes('\t'))return (txt.split('\t').slice(Math.max(col,1)).join(' ')).replace(/\s+/g,' ').trim();
+    if(col<=0)return (bl.find(x=>x.trim())||'').trim();return (bl.filter(x=>x.trim())[col]||'').trim();}
+  return '';}
+function racaCrie(r){r=norm(r);return /PRET|NEGR/.test(r)?'negro':/BRANC/.test(r)?'branco':/PARD/.test(r)?'pardo':/INDIG/.test(r)?'indio':'';}
+// campos da ficha CRIE que vêm do prontuário (telefone NÃO entra)
+function camposCrieDe(d){const e=d.endereco||{};const cpf=String(d.cpf||'');const out={cr_nasc:d.nasc||'',cr_sexo:/FEM/.test(d.sexo||'')?'F':(d.sexo?'M':''),cr_raca:racaCrie(d.raca),
+    cr_cpf:cpf.length===11?cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'):''};
+  if(e.rua)Object.assign(out,{cr_end:e.rua,cr_num:e.num||'',cr_compl:d.complemento||'',cr_bairro:e.bairro||'',cr_mun:e.mun||'',cr_uf:e.uf||'',cr_cep:e.cep||''});
+  return out;}
+// coordenadas medidas no formulário (b = linha de base a partir do topo; página A4 595 x 842)
+const CR={arquivo:'ter/crie.pdf',H:842,sexo:{M:80.42,F:147.02},raca:{negro:330.27,branco:380.27,pardo:434.52,indio:484.12},
+  sn:{cr_dial:[508.6,198.97,230.22],cr_fila:[508.6,474.82,506.07],cr_qt:[525.9,228.47,262.32],cr_alta:[525.9,476.22,507.47]},
+  vac:{hib:[578.5,124.57,140.9,161.6],menc:[578.5,305.57,316.6,337.3],vip:[578.5,484.07,500.4,521.1],
+    hepa:[599.8,122.57,138.9,159.5],acwy:[599.8,303.07,314,334.8],dtpa:[599.8,485.37,501.7,522.4],
+    hepb:[621.2,122.57,138.9,159.5],pn13:[621.2,302.87,316.6,337.3],vtv:[621.2,485.87,502.2,522.9],
+    hexa:[642.4,122.77,139.1,159.8],pn20:[642.4,302.87,316.6,337.3],vari:[642.4,486.37,502.7,523.4]},
+  // caixas de texto: a 1ª linha começa ao lado do rótulo, as outras na largura toda
+  doenca:{x0:225,w0:327,x:48,w:504,b0:374.5,bmax:430.5},meds:{x0:248,w0:304,x:48,w:504,b0:442.9,bmax:477.6}};
+function quebraLinhas(texto,font,s,w0,w){const out=[];for(const para of String(texto||'').split(/\n/)){let line='';
+    for(const word of para.split(/\s+/)){if(!word)continue;const t=line?line+' '+word:word;if(font.widthOfTextAtSize(t,s)<=(out.length?w:w0))line=t;else{if(line)out.push(line);line=word;}}
+    if(line)out.push(line);}return out;}
+function medidaCaixaCrie(texto,qual,font){font=font||fonteMedida();const c=CR[qual];const t0=String(texto||'').trim();if(!t0)return {s:9,cabe:true,linhas:[],lead:10.8};
+  if(!font)return {s:9,cabe:t0.length<=(qual==='doenca'?420:300),linhas:[],lead:10.8};const t=safe(font,t0);
+  for(let s=9;s>=6;s-=.25){const l=quebraLinhas(t,font,s,c.w0,c.w),lead=s*1.18;if(c.b0+(l.length-1)*lead<=c.bmax)return {s,cabe:true,linhas:l,lead};}
+  const l=quebraLinhas(t,font,6,c.w0,c.w),lead=6*1.18;return {s:6,cabe:false,linhas:l.slice(0,Math.floor((c.bmax-c.b0)/lead)+1),lead};}
+function avisoCrie(texto,qual){const n=String(texto||'').length;if(!n)return {t:'',over:false};const m=medidaCaixaCrie(texto,qual);
+  return {t:n+' caracteres · '+(!m.cabe?'NÃO CABE no quadro — encurte o texto (o final sairia cortado)':m.s>=8?'cabe bem no quadro ✓':'cabe, com letra reduzida ('+String(m.s).replace('.',',')+' pt)'),over:!m.cabe};}
+const dataBR=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'/'+m[2]+'/'+m[1]:'';};
+async function pdfCrie(D){
+  const val=k=>vD(D,k);const {PDFDocument,StandardFonts,rgb}=PDFLib;
+  const doc=await PDFDocument.load(await base(CR.arquivo));const pg=doc.getPage(0);
+  const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
+  const E=escritor(doc,font,rgb(0,0,.35),!!D.editavel);const Y=b=>CR.H-b;
+  const T=(t,x,b,w,s=10)=>E.texto(pg,t,x,Y(b),w,s);
+  const X=(cx,b)=>E.texto(pg,'X',cx-3,Y(b),7,9,{font:bold,fixo:1});
+  const C=(t,a,z,b,s=9)=>{t=String(t||'').trim();if(!t)return;const sz=fit(font,t,s,z-a-1);const w=font.widthOfTextAtSize(t,sz);E.texto(pg,t,a+(z-a-w)/2,Y(b)+1.2,w+1,sz,{fixo:1});};
+  T(val('estab'),162,154.9,203);T(val('cnes'),403,154.9,148);
+  T(val('medico'),96,188.1,270);if(val('crm'))T('CRM '+val('crm')+(val('ufcrm')?'-'+val('ufcrm').toUpperCase():''),447,188.1,105);
+  T(val('nome'),130,221.5,420);
+  const nasc=val('cr_nasc')||val('nasc');T(nasc,138,238.8,178);
+  const me=mesesDeIdade(nasc,val('data'));T(me!=null?idadeTexto(me):(val('idade')?val('idade')+' anos':''),373,238.8,178);
+  const sx=val('cr_sexo')||val('sexo');if(CR.sexo[sx])X(CR.sexo[sx],256);
+  if(CR.raca[val('cr_raca')])X(CR.raca[val('cr_raca')],256);
+  T(soDig(val('cnspac')),191,273.4,175);T(val('cr_cpf'),398,273.4,153);
+  T(/n[aã]o informad/i.test(val('mae'))?'':val('mae'),112,290.7,438);
+  T(val('cr_end'),93,308,352);T(val('cr_num'),466,308,86);
+  T(val('cr_compl'),111,325.4,206);T(val('cr_bairro'),352,325.4,200);
+  T(val('cr_mun'),91,342.7,141);T(val('cr_uf').toUpperCase(),255,342.7,20);T(val('cr_cep'),304,342.7,100);
+  // telefone: SEMPRE em branco
+  ['doenca','meds'].forEach(q=>{const c=CR[q],m=medidaCaixaCrie(val('cr_'+q),q,font);
+    m.linhas.forEach((l,i)=>E.texto(pg,l,i?c.x:c.x0,Y(c.b0+i*m.lead),i?c.w:c.w0,m.s,{fixo:1}));});
+  C(val('cr_ig'),214.9,287.5,491.2);C(val('cr_pn'),376,443.4,491.2);
+  Object.entries(CR.sn).forEach(([k,[b,s,n]])=>{const v=val(k);if(v==='s')X(s,b);else if(v==='n')X(n,b);});
+  C(val('cr_fimtrat'),372.5,403.6,525.9);
+  if(val('cr_tmo')==='1')X(116.67,543.2);
+  const td=val('cr_tmodata').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(td)[[212.3,227.9],[230.4,246],[248.6,264.2]].forEach(([a,z],i)=>C(td[i+1],a,z,543.2,8));
+  if(val('cr_solido')==='1')X(285.47,543.2);C(val('cr_solidoqual'),395.7,530.5,543.2);
+  CRIE_VACINAS.forEach(([id])=>{const [b,cx,a,z]=CR.vac[id];if(val('vc_'+id)==='1')X(cx,b);C(val('vd_'+id),a,z,b);});
+  T(dataBR(val('data')),132,795.7,100);
+  E.fim();return await doc.save();}
+function conferenciaCrie(D){const val=k=>vD(D,k),av=[];
+  if(!val('estab')||!val('cnes'))av.push('Falta a unidade de saúde/CNES (card "Médico e estabelecimento")');
+  if(!val('medico'))av.push('Falta o médico solicitante (card "Médico e estabelecimento")');
+  if(!val('nome'))av.push('Falta o nome do paciente');
+  const nasc=val('cr_nasc')||val('nasc');if(!nasc)av.push('Falta a data de nascimento');else if(mesesDeIdade(nasc,val('data'))==null)av.push('Data de nascimento inválida: '+nasc);
+  if(!val('mae'))av.push('Falta o nome da mãe');
+  if(val('cnspac')&&!cnsValido(val('cnspac')))av.push('CNS do paciente parece inválido (dígito verificador): '+val('cnspac'));
+  if(val('cr_cpf')&&!cpfValido(val('cr_cpf')))av.push('CPF do paciente parece inválido: '+val('cr_cpf'));
+  if(!val('cnspac')&&!val('cr_cpf'))av.push('Falta o CNS ou o CPF do paciente');
+  if(!val('cr_end'))av.push('Falta o endereço do paciente');
+  if(!val('cr_doenca'))av.push('Falta a doença de base com CID');
+  else{if(!/\b[A-Z]\d{2}(\.\d)?\b/.test(val('cr_doenca').toUpperCase()))av.push('Doença de base sem CID');
+    if(!medidaCaixaCrie(val('cr_doenca'),'doenca').cabe)av.push('Doença de base longa demais: não cabe no quadro e o final sairia cortado. Encurte o texto.');}
+  if(val('cr_meds')&&!medidaCaixaCrie(val('cr_meds'),'meds').cabe)av.push('Medicamentos de uso contínuo: texto longo demais para o quadro. Encurte.');
+  const marc=CRIE_VACINAS.filter(([id])=>val('vc_'+id)==='1');
+  if(!marc.length)av.push('Nenhum imunobiológico marcado');
+  marc.forEach(([id,n])=>{if(!val('vd_'+id))av.push(n+': falta o número de doses');});
+  CRIE_VACINAS.forEach(([id,n])=>{if(val('vd_'+id)&&val('vc_'+id)!=='1')av.push(n+': doses preenchidas, mas a vacina não está marcada');});
+  if(val('vc_pn13')==='1')av.push('Pneumocócica 13: nos CRIE a VPC13 está sendo substituída pela VPC20 (NT 45/2026) — confira');
+  const me=mesesDeIdade(nasc,val('data'));if(me!=null&&me>=85*12&&val('vc_pn20')==='1')av.push('Paciente com 85 anos ou mais: a VPC20 é aplicada na sala de vacina sem prescrição (NT conjunta 310/2026) — a ficha pode não ser necessária só para ela');
+  if(val('cr_tmo')==='1'&&!val('cr_tmodata'))av.push('Transplante de medula/CAR-T marcado sem a data');
+  if(val('cr_solido')==='1'&&!val('cr_solidoqual'))av.push('Transplante de órgão sólido marcado sem dizer qual');
+  if(val('data')){const hoje=new Date();hoje.setHours(0,0,0,0);const dd=new Date(val('data')+'T00:00:00');if(dd>hoje)av.push('Data no futuro');else if((hoje-dd)/864e5>30)av.push('Data com mais de 30 dias');}
+  return av;}
+// monta o cartão da ficha CRIE (o mesmo nos dois modos). o: {classico, chip(txt,on,fn), lbl, hint, cnt, boxPac, idade()}
+function montarCartaoCrie(box,o){o=o||{};const F=box.closest('form');const q=n=>F.querySelector('[name="'+n+'"]');
+  const h=(tag,props,...f)=>{const e=document.createElement(tag);Object.assign(e,props||{});e.append(...f);return e;};
+  const lab=t=>h('label',{className:o.lbl||''},t);const inp=(name,extra)=>h('input',Object.assign({name},extra||{}));
+  const sel=(name,ops)=>{const s=h('select',{name});ops.forEach(([v,t])=>s.append(h('option',{value:v},t)));return s;};
+  const campo=(rot,el,cls)=>h('div',{className:'cr-c'+(cls?' '+cls:'')},lab(rot),el);
+  const sn=name=>sel(name,[['','—'],['s','sim'],['n','não']]);
+  const g=h('div',{className:'cr-grid'});
+  if(o.classico)g.append(campo('Data de nascimento',inp('cr_nasc',{placeholder:'dd/mm/aaaa',maxLength:10})),campo('Sexo',sel('cr_sexo',[['','—'],['F','Feminino'],['M','Masculino']])));
+  g.append(campo('Raça/cor',sel('cr_raca',[['','— em branco —'],['negro','Negro'],['branco','Branco'],['pardo','Pardo'],['indio','Índio']])),campo('CPF',inp('cr_cpf',{inputMode:'numeric'})),
+    campo('Endereço (rua)',inp('cr_end'),'cr-2'),campo('Nº',inp('cr_num')),campo('Complemento',inp('cr_compl')),campo('Bairro',inp('cr_bairro')),
+    campo('Município',inp('cr_mun')),campo('UF',inp('cr_uf',{maxLength:2})),campo('CEP',inp('cr_cep',{inputMode:'numeric',maxLength:9})));
+  (o.boxPac||box).append(h('div',{className:(o.hint||'hint')+' cr-tit'},'Dados para a ficha CRIE — raça/cor e endereço vêm do prontuário; o telefone fica em branco.'),g);
+  const chips=h('div',{className:'chips cr-chips'});const doenca=h('textarea',{name:'cr_doenca',rows:3});const cntD=h('div',{className:o.cnt||'cnt'});
+  const meds=h('textarea',{name:'cr_meds',rows:2,placeholder:'ex.: Metformina 850 mg 2x/dia; Losartana 50 mg 1x/dia'});const cntM=h('div',{className:o.cnt||'cnt'});
+  box.append(lab('Doença de base com CID * — toque para incluir (as vacinas sugeridas são marcadas abaixo):'),chips,doenca,cntD,lab('Medicamentos de uso contínuo e dosagens'),meds,cntM);
+  const det=h('details',{className:'cr-det'},h('summary',{className:o.hint||'hint'},'Situações especiais (prematuridade, diálise, câncer, transplante)'));
+  const g2=h('div',{className:'cr-grid'});
+  g2.append(campo('Prematuro: idade gestacional',inp('cr_ig',{placeholder:'ex.: 32 semanas'})),campo('Peso ao nascer',inp('cr_pn',{placeholder:'ex.: 1.800 g'})),
+    campo('Hemodiálise/diálise?',sn('cr_dial')),campo('Fila de transplante?',sn('cr_fila')),campo('Quimio/radioterapia?',sn('cr_qt')),campo('Fim do tratamento',inp('cr_fimtrat',{placeholder:'mm/aaaa'})),
+    campo('Alta médica?',sn('cr_alta')));
+  const ck=(name,t)=>{const c=h('input',{type:'checkbox',name});c.style.cssText='width:auto;min-height:0';return h('label',{className:'cr-ck'},c,' '+t);};
+  g2.append(h('div',{className:'cr-c'},ck('cr_tmo','TMO / CAR-T'),inp('cr_tmodata',{placeholder:'data dd/mm/aaaa',maxLength:10})),h('div',{className:'cr-c cr-2'},ck('cr_solido','Órgão sólido — qual?'),inp('cr_solidoqual')));
+  det.append(g2);box.append(det);
+  const vg=h('div',{className:'cr-vacs'});
+  CRIE_VACINAS.forEach(([id,n])=>{const c=h('input',{type:'checkbox',name:'vc_'+id});c.style.cssText='width:auto;min-height:0';const d=h('input',{name:'vd_'+id,inputMode:'numeric',maxLength:2,placeholder:'doses'});
+    c.addEventListener('change',()=>{c.dataset.manual='1';if(!c.checked){d.value='';d.dispatchEvent(new Event('input',{bubbles:true}));}else if(!d.value){const s=sugestoesCrie(doenca.value,meses());if(s[id])d.value=s[id];}});d.addEventListener('input',()=>{d.dataset.manual='1';});
+    vg.append(h('div',{className:'cr-vac'},h('label',{className:'cr-ck'},c,' '+n),d));});
+  box.append(lab('Imunobiológicos solicitados * — sugestões pela doença e pela idade; confira antes de gerar'),vg,
+    h('div',{className:o.hint||'hint'},'Pneumocócica 20 conforme a NT 45/2026 do Ministério da Saúde (substitui VPC13/VPP23); demais conforme o Manual dos CRIE. O quadro de registro vacinal/observações e a assinatura ficam em branco.'));
+  function meses(){const m=mesesDeIdade((q('cr_nasc')||{}).value||(q('nasc')||{}).value,(q('data')||{}).value);if(m!=null)return m;const a=parseInt(o.idade?o.idade():(q('idade')||{}).value,10);return a>=0?a*12:null;}
+  function sugerir(){const s=sugestoesCrie(doenca.value,meses());
+    CRIE_VACINAS.forEach(([id])=>{const c=q('vc_'+id),d=q('vd_'+id);if(c.dataset.manual||d.dataset.manual)return;c.checked=id in s;d.value=id in s?String(s[id]):'';});}
+  function pintar(){chips.textContent='';const t=doenca.value.toLowerCase();
+    CRIE_CONDICOES.forEach(c=>chips.append(o.chip(c.t+(c.cid?' · '+c.cid:''),t.includes(c.t.toLowerCase()),()=>alternar(c))));
+    [['cr_doenca',cntD,'doenca'],['cr_meds',cntM,'meds']].forEach(([n,el,k])=>{const a=avisoCrie(q(n).value,k);el.textContent=a.t;el.classList.toggle('over',a.over);el.style.color=a.over?'#b3261e':'';});
+    if(['cr_ig','cr_pn','cr_dial','cr_fila','cr_qt','cr_fimtrat','cr_alta','cr_tmodata','cr_solidoqual'].some(n=>q(n).value)||q('cr_tmo').checked||q('cr_solido').checked)det.open=true;}
+  function alternar(c){const ls=doenca.value.split('\n').filter(l=>l.trim());const k=c.t.toLowerCase();const tem=ls.some(l=>l.toLowerCase().includes(k));
+    doenca.value=(tem?ls.filter(l=>!l.toLowerCase().includes(k)):ls.concat(linhaCondicao(c))).join('\n');
+    if(c.cid==='Z94.8'&&!q('cr_tmo').dataset.manual)q('cr_tmo').checked=!tem;if(c.cid==='Z94.9'&&!q('cr_solido').dataset.manual)q('cr_solido').checked=!tem;
+    doenca.dispatchEvent(new Event('input',{bubbles:true}));}
+  ['cr_tmo','cr_solido'].forEach(n=>q(n).addEventListener('change',()=>{q(n).dataset.manual='1';}));
+  F.addEventListener('input',e=>{const n=e.target.name||'';if(n==='cr_doenca'){sugerir();pintar();}else if(['cr_nasc','nasc','idade','data'].includes(n))sugerir();else if(/^cr_/.test(n))pintar();});
+  F.addEventListener('change',e=>{if(/^cr_/.test(e.target.name||''))pintar();});
+  pintar();return {pintar,sugerir};}
+
 // ---- Validação de CNS e CPF (dígitos verificadores) ----
 function cnsValido(v){const d=soDig(v);if(d.length!==15||!/^[1-2789]/.test(d))return false;let s=0;for(let i=0;i<15;i++)s+=(+d[i])*(15-i);return s%11===0;}
 function cpfValido(v){const d=soDig(v);if(d.length!==11||/^(\d)\1{10}$/.test(d))return false;
@@ -360,6 +533,7 @@ function cpfValido(v){const d=soDig(v);if(d.length!==11||/^(\d)\1{10}$/.test(d))
 // Devolve a lista de avisos sobre o que a farmácia costuma barrar.
 function conferenciaDe(D){
   if(D.modelo==='fralda')return conferenciaFralda(D);
+  if(D.modelo==='crie')return conferenciaCrie(D);
   const val=k=>vD(D,k),av=[];const P=D.modelo==='prsdor';
   // documentos
   if(val('cnspac')&&!cnsValido(val('cnspac')))av.push('CNS do paciente parece inválido (dígito verificador): '+val('cnspac'));
@@ -402,7 +576,7 @@ function conferirMedico(D){
 // Gera o PDF (LME + TERs + checklist) a partir de um objeto de dados D (mesmos nomes dos campos do formulário)
 // mais: D.modelo ('ceaf'|'prsdor'), D.ters (lista), D.editavel, D.incluirChecklist, D.checklist ({secoes,aviso,nomeTipo}).
 async function gerarPDF(D,opts={}){
-  D=Object.assign({},D);if(D.modelo==='fralda')return await pdfFralda(D);const erroMed=conferirMedico(D);if(erroMed)throw new Error(erroMed);
+  D=Object.assign({},D);if(D.modelo==='fralda')return await pdfFralda(D);const erroMed=conferirMedico(D);if(erroMed)throw new Error(erroMed);if(D.modelo==='crie')return await pdfCrie(D);
   const val=k=>vD(D,k);
   const {PDFDocument,StandardFonts,rgb,PDFName}=PDFLib;
   const editavel=!!D.editavel;
@@ -520,8 +694,8 @@ function nomeArquivoDe(D,prefixo){
   const val=k=>vD(D,k);
   // sem acentos: alguns navegadores descartam o nome do arquivo quando ele tem acento
   const limpa=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim();
-  if(D.modelo==='fralda')prefixo='Fraldas';
-  const med=D.modelo==='fralda'?'':limpa((val('med1')||'').split('(')[0])||'medicamento';
+  if(D.modelo==='fralda')prefixo='Fraldas';if(D.modelo==='crie')prefixo='CRIE';
+  const med=(D.modelo==='fralda'||D.modelo==='crie')?'':limpa((val('med1')||'').split('(')[0])||'medicamento';
   const d=val('data');const dt=d?d.split('-').reverse().join('-'):'';
   return [prefixo,med,limpa(val('nome'))||'paciente',dt].filter(Boolean).join(' - ')+'.pdf';
 }

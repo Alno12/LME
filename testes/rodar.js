@@ -153,6 +153,47 @@ try{
     await n.evaluate(()=>{$('data').value='2026-12-01';});const Dn=await n.evaluate(()=>coletar());const tn=textoPDF(await pdfDe(n,{...Dn,editavel:''}));
     const nm=t=>t.replace(/\s+/g,' ').trim();confere(nm(tc)===nm(tn),'fralda: PDF idêntico nos dois modos',nm(tc)===nm(tn)?'':{classico:nm(tc).slice(0,300),novo:nm(tn).slice(0,300)});
     confere(!c._erros.length&&!n._erros.length,'fraldas sem erros de JavaScript',[...c._erros,...n._erros]);await c.close();await n.close();}
+
+  console.log('\n9. CRIE (imunobiológicos especiais) nos dois modos');
+  {const c=await pagina('index.html',MED_ALNO);await c.check('[name=modelo][value=crie]');await c.fill('#cola',fixture('medico_at.txt'));await c.click('#btnCola');
+    const v={};for(const k of ['cr_nasc','cr_sexo','cr_raca','cr_cpf','cr_end','cr_num','cr_compl','cr_bairro','cr_mun','cr_uf','cr_cep','tel1'])v[k]=await c.inputValue(`[name=${k}]`);
+    confere(v.cr_nasc==='10/03/1950'&&v.cr_sexo==='F'&&v.cr_raca==='pardo'&&v.cr_cpf==='526.018.159-06','CRIE: nascimento, sexo, raça/cor (PARDA → Pardo) e CPF do prontuário',v);
+    confere(v.cr_end==='RUA DAS FLORES'&&v.cr_num==='100'&&v.cr_compl===''&&v.cr_bairro==='CENTRO'&&v.cr_mun==='CIDADE TESTE'&&v.cr_uf==='PR'&&v.cr_cep==='85900-000','CRIE: endereço separado em rua, nº, bairro, município, UF e CEP',v);
+    confere(v.tel1==='','CRIE: telefone não é preenchido');
+    const r=await c.evaluate(()=>({ap:parseEndereco('AV BRASIL, S/N - 85980-000, JARDIM ZEBALLOS / GUAIRA - PR'),co:complementoDe('RG: \tComplemento:\n1234567\tAPTO 3\n\nRaça / Cor:'),
+      co2:complementoDe('RG: \tComplemento:\n1234567\n\tFUNDOS\n'),rc:['PRETA','BRANCA','INDIGENA','AMARELA'].map(racaCrie)}));
+    confere(r.ap.num==='S/N'&&r.ap.bairro==='JARDIM ZEBALLOS'&&r.ap.cep==='85980-000'&&r.co==='APTO 3'&&r.co2==='FUNDOS'&&r.rc.join()==='negro,branco,indio,','CRIE: variações de endereço, complemento e raça (Amarela fica em branco)',r);
+    // sugestões de vacinas pela doença e pela idade (VPC20: NT 45/2026)
+    const sg=await c.evaluate(()=>[sugestoesCrie('Diabetes mellitus',900),sugestoesCrie('Diabetes mellitus',4),sugestoesCrie('Diabetes mellitus',9),sugestoesCrie('Diabetes mellitus',30),
+      sugestoesCrie('Transplante de medula óssea (TCTH)',300),sugestoesCrie('Asplenia anatômica ou funcional\nDoença renal crônica',600)]);
+    confere(sg[0].pn20===1&&sg[1].pn20===4&&sg[2].pn20===3&&sg[3].pn20===2&&sg[4].pn20===3&&sg[5].acwy===2&&sg[5].hib===1&&sg[5].hepb===4,'CRIE: doses sugeridas da VPC20 pela idade e vacinas por condição',sg);
+    await c.click('#crieBox .chip:has-text("Doença renal crônica")');
+    const vac=await c.evaluate(()=>CRIE_VACINAS.filter(([id])=>$('vc_'+id).checked).map(([id])=>id+'='+$('vd_'+id).value).join());
+    confere(vac==='hepb=4,pn20=1','CRIE: tocar na doença marca as vacinas sugeridas com as doses',vac);
+    await c.uncheck('[name=vc_hepb]');await c.click('#crieBox .chip:has-text("Diabetes mellitus")');
+    confere(!(await c.isChecked('[name=vc_hepb]')),'CRIE: vacina desmarcada pelo médico não volta a ser marcada');
+    await c.fill('[name=cr_meds]','Metformina 850 mg 2x/dia');await c.fill('[name=data]','2026-12-01');
+    const Dc=await c.evaluate(()=>coletar());confere(!(await c.evaluate(D=>conferenciaDe(D),Dc)).length,'CRIE: conferência sem avisos com tudo preenchido',await c.evaluate(D=>conferenciaDe(D),Dc));
+    const tc=textoPDF(await pdfDe(c,{...Dc,editavel:''}));const nm=t=>t.replace(/\s+/g,' ').trim();
+    confere(/USF Jardim Zeballos/.test(tc)&&/CNES: 7826117/.test(tc)&&/ALNO POIARES VIEIRA/.test(tc)&&/CRM 49410-PR/.test(tc)&&/ANA TESTE DA SILVA/.test(tc)&&/10\/03\/1950/.test(tc)&&/76 anos/.test(tc),'PDF CRIE: unidade, CNES, médico, CRM, paciente, nascimento e idade',nm(tc).slice(0,500));
+    confere(/\(\s*X\s*\) Feminino/.test(nm(tc))&&/\(\s*X\s*\) Pardo/.test(nm(tc))&&/718609139099603/.test(tc)&&/526\.018\.159-06/.test(tc)&&/BEATRIZ TESTE DA SILVA/.test(tc)&&/RUA DAS FLORES/.test(tc)&&/85900-000/.test(tc),'PDF CRIE: sexo, raça, CNS, CPF, mãe e endereço',nm(tc).slice(200,900));
+    confere(/Diabetes mellitus - CID E11\.9/.test(tc)&&/Metformina/.test(tc)&&/Pneumoc[oó]cica 20 \(\s*X\s*\)/.test(nm(tc))&&/Hepatite B \( \) _+ doses/.test(nm(tc))&&Dc.vd_pn20==='1'&&Dc.vd_hepb===''&&/01\/12\/2026/.test(tc),'PDF CRIE: doença com CID, medicamentos, vacina marcada com doses e data',nm(tc).slice(600,1500));
+    confere(/Telefone: *$/m.test(tc)&&!/990000000/.test(tc),'PDF CRIE: telefone em branco');
+    confere(await c.evaluate(D=>nomeArquivoDe(D,'LME'),Dc)==='CRIE - ANA TESTE DA SILVA - 01-12-2026.pdf','nome do arquivo "CRIE - Paciente - Data"');
+    const av=await c.evaluate(D=>conferenciaDe({...D,cr_doenca:'Diabetes',vc_pn13:'1',vd_pn13:'',cr_nasc:'01/01/1930',vd_vari:'2'}),Dc);
+    confere(av.some(x=>/sem CID/.test(x))&&av.some(x=>/Pneumocócica 13: falta/.test(x))&&av.some(x=>/VPC13/.test(x))&&av.some(x=>/85 anos/.test(x))&&av.some(x=>/Varicela: doses preenchidas/.test(x)),'CRIE: conferência avisa sem CID, doses faltando, VPC13, 85+ anos e vacina não marcada',av);
+    const err=await c.evaluate(async D=>{try{await gerarPDF({...D,medico:'OUTRA PESSOA'});return '';}catch(e){return e.message;}},Dc);
+    confere(/não conferem/.test(err),'CRIE: CNS/CRM de um médico com nome de outro bloqueia o PDF',err);
+    await c.click('#novo');confere(await c.evaluate(()=>modo())==='crie'&&(await c.inputValue('[name=cr_end]'))===''&&(await c.inputValue('[name=cr_raca]'))==='','"Novo paciente" mantém o tipo CRIE e limpa endereço e raça');
+    // mesmo cenário no modo novo
+    const n=await pagina('novo/',MED_ALNO);await n.click('[data-seg="modelo"] button[data-v="crie"]');await n.fill('#cola',fixture('medico_at.txt'));await n.dispatchEvent('#cola','change');
+    confere(await n.isVisible('[name=cr_end]')&&!(await n.isVisible('[name=peso]')),'modo novo: endereço no passo 1, peso/altura escondidos no CRIE');
+    await n.click('.step[data-ir="2"]');await n.click('#crieBox .ch:has-text("Doença renal crônica")');await n.uncheck('[name=vc_hepb]');await n.click('#crieBox .ch:has-text("Diabetes mellitus")');
+    await n.fill('[name=cr_meds]','Metformina 850 mg 2x/dia');await n.evaluate(()=>{$('data').value='2026-12-01';});
+    const Dn=await n.evaluate(()=>coletar());const tn=textoPDF(await pdfDe(n,{...Dn,editavel:''}));
+    confere(nm(tc)===nm(tn),'CRIE: PDF idêntico nos dois modos',nm(tc)===nm(tn)?'':{classico:nm(tc).slice(0,400),novo:nm(tn).slice(0,400)});
+    confere(!(await n.evaluate(()=>pendencias(coletar()).filter(x=>!x.ok).length)),'modo novo: CRIE sem pendências',await n.evaluate(()=>pendencias(coletar()).filter(x=>!x.ok).map(x=>x.t)));
+    confere(!c._erros.length&&!n._erros.length,'CRIE sem erros de JavaScript',[...c._erros,...n._erros]);await c.close();await n.close();}
 }catch(e){falhas++;console.log('ERRO no roteiro de testes:',e.stack);}
 await b.close();servidor.close();
 console.log(`\nResultado: ${ok} verificações ok, ${falhas} falha(s).`);process.exit(falhas?1:0);})();
