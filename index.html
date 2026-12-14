@@ -62,6 +62,9 @@ body.m-crie .so-prsdor,body.m-crie .so-ceaf,body.m-crie .nao-crie,body:not(.m-cr
 .cr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px;margin-bottom:8px}.cr-2{grid-column:span 2}
 .cr-vacs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 10px;margin:4px 0 6px}.cr-vac{display:flex;gap:6px;align-items:center}
 .cr-vac .cr-ck{flex:1;margin:0;display:flex;gap:6px;align-items:center;color:var(--fg)}.cr-vac input[name^=vd_]{width:64px}.cr-ck{display:flex;gap:6px;align-items:center;color:var(--fg)}
+.az-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 10px;margin:4px 0 8px}.az-incs,.az-decl{display:flex;flex-wrap:wrap;gap:4px 16px;margin:4px 0 8px}.az-decl{flex-direction:column}
+.az-ck{display:flex;gap:6px;align-items:center;color:var(--fg);margin:0}.az-meem{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 14px;margin:4px 0 6px}
+.az-item{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--fg);margin:0;font-size:.9rem}.az-item input{width:60px;flex:none}
 .cr-det{margin:8px 0}.cr-det summary{cursor:pointer}.cr-tit{margin:2px 0 6px}@media(max-width:600px){.cr-2{grid-column:auto}}
 #dlgPrsdor::backdrop{background:rgba(0,0,0,.45)}
 fieldset.compacto{padding:8px 12px 10px}
@@ -229,6 +232,11 @@ select{width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;bac
  <div id="terSemModelo"></div>
 </fieldset>
 
+<fieldset id="relAlzBox" class="nao-fralda nao-crie" style="display:none"><legend>Doença de Alzheimer — relatório específico, MEEM e CDR (SESA-PR)</legend>
+ <p class="hint" style="margin-top:0">Saem depois do LME e do TER, preenchidos com paciente, CID, medicamentos, escores e médico. A SESA-PR pede MEEM e CDR em toda solicitação (validade de 6 meses) e o relatório na solicitação inicial e na adequação.</p>
+ <div id="alzBox"></div>
+</fieldset>
+
 <fieldset id="relDm2Box" style="display:none"><legend>Relatório médico específico — DM2 (dapagliflozina)</legend>
  <label style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" name="rel_incluir" checked style="width:auto"> Incluir o relatório no PDF (preenchido com paciente, CID, exames, anamnese e médico)</label>
  <label style="display:flex;gap:6px;align-items:center;color:var(--fg)"><input type="checkbox" name="rel_decl" checked style="width:auto"> Declaro diagnóstico de DM2 (afastados DM1 e pré-diabetes)</label>
@@ -356,7 +364,7 @@ function updCnt(){const a=avisoAnamnese($('anamnese').value),el=document.getElem
 updCnt();
 document.getElementById('limparTudo').onclick=()=>{
   if(!confirm('Limpar TODOS os campos, inclusive unidade, CNES, médico e CNS salvos?'))return;
-  F.querySelectorAll('input,textarea,select[name^=cr_]').forEach(x=>{if(x.name==='data')return;if(x.type==='checkbox'&&!x.name)return;if(x.type==='radio'||x.type==='checkbox')x.checked=x.defaultChecked;else x.value='';});
+  F.querySelectorAll('input,textarea,select[name^=cr_],select[name^=az_]').forEach(x=>{if(x.name==='data')return;if(x.type==='checkbox'&&!x.name)return;if(x.type==='radio'||x.type==='checkbox')x.checked=x.defaultChecked;else x.value='';});
   document.getElementById('selUni').value='';document.getElementById('selMed').value='';
   const c=document.getElementById('cola');if(c)c.value='';const cm=document.getElementById('colaMsg');if(cm)cm.textContent='';
   try{localStorage.removeItem(KEY);}catch(e){}
@@ -365,7 +373,7 @@ document.getElementById('limparTudo').onclick=()=>{
   updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();clearTimeout(tRasc);apagarRascunho();document.getElementById('rascunhoBar').style.display='none';resumoMedico();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);
 };
 document.getElementById('novo').onclick=()=>{if(!confirm('Limpar dados do paciente?'))return;
-  F.querySelectorAll('input,textarea,select[name^=cr_]').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||x.name==='modelo'||/^pre_/.test(x.name))return;if(x.type==='checkbox'&&!x.name)return;if(x.type==='radio'||x.type==='checkbox')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();clearTimeout(tRasc);apagarRascunho();document.getElementById('rascunhoBar').style.display='none';fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);dataHoje();};
+  F.querySelectorAll('input,textarea,select[name^=cr_],select[name^=az_]').forEach(x=>{if(x.hasAttribute('data-keep')||x.name==='data'||x.name==='modelo'||/^pre_/.test(x.name))return;if(x.type==='checkbox'&&!x.name)return;if(x.type==='radio'||x.type==='checkbox')x.checked=x.defaultChecked;else x.value='';});document.getElementById('cola').value='';document.getElementById('colaMsg').textContent='';updCnt();atualizarCids();atualizarDocs();terDesmarcado.clear();atualizarTers();PAC={sexo:'',idade:''};relTocado.clear();montarFrases();aplicarModelo();clearTimeout(tRasc);apagarRascunho();document.getElementById('rascunhoBar').style.display='none';fecharPreview();F.querySelectorAll('[data-manual]').forEach(x=>delete x.dataset.manual);dataHoje();};
 
 function setRadio(n,v){const r=F.querySelector(`[name="${n}"][value="${v}"]`);if(r)r.checked=true;}
 document.getElementById('btnCola').onclick=()=>{
@@ -418,6 +426,11 @@ montarPresets('selUni',UNIDADES,'uni');montarPresets('selMed',MEDICOS,'med');res
 // ---- versão ----
 // Para cada nova versão: acrescente um item NO TOPO desta lista (o primeiro é a versão atual).
 const HISTORICO=[
+  {v:'1.19.0',data:'14/12/2026',hora:'--:--',novidades:[
+    'Doença de Alzheimer: com donepezila, galantamina, rivastigmina ou memantina, o PDF já traz o Relatório Específico, o MEEM e a escala CDR preenchidos (dá para desmarcar cada um).',
+    'MEEM: digite os pontos de cada item e o total soma sozinho. CDR: escolha a coluna de cada domínio; o app sugere o escore final e marca os quadros no formulário.',
+    'O critério de inclusão do relatório é sugerido pelo CDR e pelos remédios, com aviso se o MEEM estiver fora da faixa da escolaridade. As declarações (NIA-AA e sem critérios de exclusão) só saem marcadas se você marcar.'
+  ]},
   {v:'1.18.1',data:'14/12/2026',hora:'11:42',novidades:[
     'Fraldas (Prefeitura de Guaíra): o formulário agora sai sem o fundo verde das tabelas — economiza tinta na impressão. Bordas, textos e campos continuam no mesmo lugar.']},
   {v:'1.18.0',data:'10/12/2026',hora:'13:14',novidades:[
@@ -742,6 +755,10 @@ function atualizarRelDM2(){const ap=relatoriosDe(nomesMeds(),$('cid').value,modo
   const id=+(PAC.idade||document.getElementById('lab_idade').value||0),sx=PAC.sexo||(F.querySelector('[name=lab_sexo]:checked')||{}).value;
   document.getElementById('relIdade').textContent=id&&sx?`(paciente ${sx==='F'?'mulher':'homem'}, ${id} anos: ${(sx==='F'?id>60:id>55)?'atende a idade':'não atende a idade'})`:'';}
 F.addEventListener('input',atualizarRelDM2);F.addEventListener('change',atualizarRelDM2);
+// ---- Doença de Alzheimer: relatório, MEEM e CDR (cartão montado pelo núcleo) ----
+const alz=montarCartaoAlz(document.getElementById('alzBox'),{meds:()=>nomesMeds()});
+function atualizarAlz(){const ap=relatoriosDe(nomesMeds(),$('cid').value,modo()).includes('alz');document.getElementById('relAlzBox').style.display=ap?'':'none';if(ap)alz.atualizar();}
+F.addEventListener('input',e=>{if(!/^az_/.test(e.target.name||''))atualizarAlz();});F.addEventListener('change',e=>{if(!/^az_/.test(e.target.name||''))atualizarAlz();});
 // ---- CNS/CPF: validação enquanto digita (só alerta) ----
 function marcarDoc(nome,ok,txt){const e=$(nome);if(!e)return;e.classList.toggle('invalido',!ok);let h=e.parentElement.querySelector('.dica-erro[data-de="'+nome+'"]');
   if(!ok){if(!h){h=document.createElement('div');h.className='dica-erro';h.dataset.de=nome;e.insertAdjacentElement('afterend',h);}h.textContent=txt;}else if(h)h.remove();}
@@ -793,7 +810,7 @@ function dadosChecklist(){return checklistDe(nomesMeds(),$('cid').value,(F.query
 function coletar(){const D={};[...F.elements].forEach(e=>{if(e.name&&!(e.name in D))D[e.name]=e.type==='checkbox'?(e.checked?'1':''):val(e.name);});
   LABS.forEach(([id])=>D[id]=document.getElementById(id).value.trim());D.lab_data=document.getElementById('lab_data').value.trim();D.lab_idade=document.getElementById('lab_idade').value.trim();
   D.idade=PAC.idade||D.lab_idade;D.sexo=PAC.sexo||D.lab_sexo||'';D.nasc=PAC.nasc||'';
-  D.relatorios=D.rel_incluir?relatoriosDe(nomesMeds(),$('cid').value,modo()):[];
+  D.relatorios=relatoriosEscolhidos(D,nomesMeds(),$('cid').value,modo());
   D.modelo=modo();D.ters=tersMarcados();D.editavel=document.getElementById('editavel').checked;
   D.incluirChecklist=document.getElementById('chkNoPdf').checked;D.checklist=dadosChecklist();return D;}
 function gerar(opts={}){return gerarPDF(coletar(),opts);}
@@ -862,8 +879,8 @@ window.frPronto=true;montarFralda();
 // linhas de medicamento: reajusta depois de colar, recuperar rascunho, novo paciente etc.
 ['btnCola','rascRec'].forEach(id=>document.getElementById(id).addEventListener('click',()=>ajustarLinhas()));
 ['novo','limparTudo','outroMed'].forEach(id=>document.getElementById(id).addEventListener('click',()=>{if(!$('med1').value.trim())ajustarLinhas(true);
-  atualizarSemTer();atualizarRelDM2();validarDocs();updCnt();montarFralda();}));
-document.getElementById('rascRec').addEventListener('click',()=>montarFralda());
+  atualizarSemTer();atualizarRelDM2();atualizarAlz();validarDocs();updCnt();montarFralda();}));
+document.getElementById('rascRec').addEventListener('click',()=>{montarFralda();atualizarAlz();});
 // ---- CRIE (cartão montado pelo núcleo) ----
 const crie=montarCartaoCrie(document.getElementById('crieBox'),{classico:true,chip:chipFr,idade:()=>PAC.idade});
 ['btnCola','rascRec','novo','limparTudo'].forEach(id=>document.getElementById(id).addEventListener('click',()=>{if(id==='btnCola')crie.sugerir();crie.pintar();}));

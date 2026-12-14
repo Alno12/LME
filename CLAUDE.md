@@ -23,6 +23,8 @@
   fica para o carimbo e a parte de baixo ("Unidade de Saúde": CNS, D.N., endereço, telefone, parecer) fica SEMPRE em branco.
 - CRIE (SESA-PR, `ter/crie.pdf`, desde a v1.18.0): raça/cor e endereço vêm do prontuário; telefone, quadro de registro vacinal
   e assinatura ficam SEMPRE em branco. Vacinas são só SUGERIDAS pela doença/idade (VPC20: NT 45/2026) e o médico confere.
+- Alzheimer (desde a v1.19.0): relatório específico, MEEM e CDR (`ter/rel_alzheimer.pdf`, `meem.pdf`, `cdr.pdf`) saem com
+  donepezila/galantamina/rivastigmina/memantina; declarações NIA-AA e "sem critérios de exclusão" NUNCA vêm marcadas.
 
 ## Preferências do usuário
 - Telefone do paciente não é preenchido automaticamente.

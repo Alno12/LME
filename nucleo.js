@@ -243,11 +243,14 @@ async function paginaChecklist(doc,font,bold,D){
 
 // ---- Relatórios médicos específicos (SESA-PR) ----
 // Relatório DM2 da dapagliflozina: entra quando há dapagliflozina e CID E11.x (modo CEAF).
-const RELATORIOS={dm2:{arquivo:'ter/rel_dm2.pdf',titulo:'Relatório médico específico DM2 (dapagliflozina)'}};
+const RELATORIOS={dm2:{arquivo:'ter/rel_dm2.pdf',titulo:'Relatório médico específico DM2 (dapagliflozina)'},
+  alz:{arquivo:'ter/rel_alzheimer.pdf',titulo:'Relatório médico específico — Doença de Alzheimer'},meem:{arquivo:'ter/meem.pdf',titulo:'Mini-Exame do Estado Mental (MEEM)'},cdr:{arquivo:'ter/cdr.pdf',titulo:'Escala CDR (Clinical Dementia Rating)'}};
 function relatoriosDe(nomes,cidAt,modelo){
   if(modelo==='prsdor'||modelo==='fralda'||modelo==='crie')return [];
   const temDapa=nomes.some(n=>semAc(n).replace(/^prsdor\s+/,'').startsWith('dapagliflozina'));
-  return temDapa&&/^E11/.test(String(cidAt||'').trim().toUpperCase())?['dm2']:[];
+  const out=temDapa&&/^E11/.test(String(cidAt||'').trim().toUpperCase())?['dm2']:[];
+  if(alzMeds(nomes).length)out.push('alz','meem','cdr');
+  return out;
 }
 // critérios de inclusão (para o formulário): rótulos na ordem do relatório
 const REL_DM2_DCV=['Infarto agudo do miocárdio prévio','Cirurgia de revascularização do miocárdio prévia','Angioplastia prévia das coronárias',
@@ -351,6 +354,134 @@ function conferenciaFralda(D){const val=k=>vD(D,k),av=[];
   const fi=faixaFralda(val('idade'));if(fi&&val('fr_faixa')&&fi!==val('fr_faixa'))av.push('Fralda de '+(val('fr_faixa')==='crianca'?'criança':'adulto')+' para paciente de '+val('idade')+' anos — confira');
   if(val('data')){const hoje=new Date();hoje.setHours(0,0,0,0);const dd=new Date(val('data')+'T00:00:00');if(dd>hoje)av.push('Data no futuro');else if((hoje-dd)/864e5>30)av.push('Data com mais de 30 dias');}
   return av;}
+
+// ---- Doença de Alzheimer: relatório específico, MEEM e CDR (SESA-PR; PCDT: Portaria Conjunta SAES/SECTICS 27/2025) ----
+// Entram quando o LME tem donepezila, galantamina, rivastigmina ou memantina. Declarações (NIA-AA, sem critérios de exclusão)
+// nunca vêm marcadas: o médico marca.
+const ALZ_MEDS=['donepezila','galantamina','rivastigmina','memantina'];
+const alzMeds=nomes=>ALZ_MEDS.filter(m=>(nomes||[]).some(n=>semAc(n).replace(/^prsdor\s+/,'').trim().startsWith(m)));
+const ALZ_INC={alz:'az_inc_rel',meem:'az_inc_meem',cdr:'az_inc_cdr'};
+// relatórios que vão no PDF: os que se aplicam e estão marcados para incluir
+function relatoriosEscolhidos(D,nomes,cid,modelo){return relatoriosDe(nomes,cid,modelo).filter(k=>k==='dm2'?!!vD(D,'rel_incluir'):vD(D,ALZ_INC[k])==='1');}
+const MEEM_ITENS=[['Orientação no tempo (ano, estação, dia da semana, dia do mês, mês)',5],['Orientação no espaço (país, estado, cidade, local, andar)',5],
+  ['Registro: pente, rua, azul',3],['Atenção e cálculo (100−7 ou dígitos)',5],['Evocação das 3 palavras',3],['Nomear lápis e relógio',2],
+  ['Repetir "nem aqui, nem ali, nem lá"',1],['Comando de 3 estágios',3],['Ler e executar "feche os olhos"',1],['Escrever uma frase',1],['Copiar o desenho',1]];
+const CDR_DOMINIOS=['Memória','Orientação','Julgamento e solução de problemas','Assuntos na comunidade','Lar e passatempos','Cuidados pessoais'];
+const CDR_NIVEIS=[['0','0 — saudável'],['0.5','0,5 — questionável'],['1','1 — leve'],['2','2 — moderada'],['3','3 — grave']];
+const cdrTxt=v=>String(v||'').replace('.',',');
+// CDR global pelas regras de Morris (memória é a categoria principal) — sugestão; o médico confirma
+function cdrGlobal(vals){const n=(vals||[]).map(v=>v===''||v==null?NaN:+v);if(n.length!==6||n.some(isNaN))return null;const M=n[0],S=n.slice(1);
+  if(M===0)return S.filter(s=>s>=.5).length>=2?.5:0;
+  if(M===.5)return S.filter(s=>s>=1).length>=3?1:.5;
+  if(S.filter(s=>s===M).length>=3)return M;
+  const acima=S.filter(s=>s>M),abaixo=S.filter(s=>s<M);let r=M;
+  const moda=a=>{const f={};a.forEach(v=>f[v]=(f[v]||0)+1);return Object.keys(f).map(Number).sort((x,y)=>f[y]-f[x]||Math.abs(x-M)-Math.abs(y-M))[0];};
+  if(acima.length>=3&&abaixo.length<2)r=moda(acima);else if(abaixo.length>=3&&acima.length<2)r=moda(abaixo);
+  if(M>=1&&r===0)r=.5;return r;}
+// critérios de inclusão do relatório (faixa do MEEM: a = mais de 4 anos de escolaridade; b = até 4 anos)
+const ALZ_CRIT={L1:{t:'Leve — monoterapia (donepezila, galantamina ou rivastigmina)',cdr:1,a:[12,24],b:[8,21]},
+  M1:{t:'Moderada — memantina + donepezila, galantamina ou rivastigmina',cdr:2,a:[12,19],b:[8,15]},
+  M2:{t:'Moderada — monoterapia (donepezila, galantamina ou rivastigmina)',cdr:2,a:[12,24],b:[8,21]},
+  G1:{t:'Grave — monoterapia (memantina ou donepezila)',cdr:3,a:[5,11],b:[3,7]},
+  G2:{t:'Grave — memantina + donepezila',cdr:3,a:[5,11],b:[3,7]}};
+function criterioAlz(meds,cdr){const ic=meds.filter(m=>m!=='memantina'),me=meds.includes('memantina'),dn=meds.includes('donepezila');cdr=cdr===''||cdr==null?NaN:+cdr;
+  if(cdr===1)return ic.length===1&&!me?'L1':'';
+  if(cdr===2)return ic.length===1&&me?'M1':ic.length===1&&!me?'M2':'';
+  if(cdr===3){if(me&&dn&&meds.length===2)return 'G2';if(meds.length===1&&(me||dn))return 'G1';}
+  return '';}
+const faixaMEEM=(crit,esc)=>{const c=ALZ_CRIT[crit];if(!c||esc===''||esc==null||isNaN(+esc))return null;return +esc>4?c.a:c.b;};
+const medsDe=D=>[1,2,3,4,5,6].map(i=>vD(D,'med'+i)).filter(Boolean);
+const partesISO=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?[m[3],m[2],m[1]]:null;};
+const partesBR=t=>{const m=String(t||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);return m?[m[1],m[2],m[3]]:null;};
+async function paginaDe(doc,arq){const src=await PDFLib.PDFDocument.load(await base(arq));const [pg]=await doc.copyPages(src,[0]);doc.addPage(pg);return pg;}
+// data em "___/___/___": cada parte centrada no seu espaço
+function dataNosEspacos(E,pg,font,partes,esp,y,s){if(!partes)return;partes.forEach((t,i)=>{const [a,z]=esp[i];const sz=fit(font,t,s,z-a-1);const w=font.widthOfTextAtSize(t,sz);E.texto(pg,t,a+(z-a-w)/2,y+1.2,w+1,sz,{fixo:1});});}
+async function paginaRelAlz(doc,E,font,bold,D){const val=k=>vD(D,k);const pg=await paginaDe(doc,RELATORIOS.alz.arquivo);const H=841.92,Y=b=>H-b;
+  const X=(c,b)=>E.texto(pg,'X',c-2.67,Y(b),6,8,{font:bold,fixo:1});const T=(t,x,b,w,s=9)=>E.texto(pg,t,x,Y(b),w,s);
+  const CX={'G30.0':85.77,'G30.1':131.27,'G30.8':176.57,'F00.0':224.47,'F00.1':268.57,'F00.2':312.42};if(CX[val('cid').toUpperCase()])X(CX[val('cid').toUpperCase()],61.2);
+  const MX={donepezila:65.97,galantamina:141.97,rivastigmina:219.97,memantina:302.47};alzMeds(medsDe(D)).forEach(m=>X(MX[m],93.9));
+  T(val('nome'),88,126.5,392);T(soDig(val('cnspac')),80,142.9,188);
+  dataNosEspacos(E,pg,font,partesBR(val('nasc')||val('cr_nasc')),[[400.9,436],[438.6,483.5],[486.1,521.2]],Y(142.9),9);
+  const esc=val('az_esc');if(esc!==''&&!isNaN(+esc))X(+esc<=4?67.27:214.7,175.7);
+  if(val('az_niaaa')==='1')X(64.77,224.7);
+  if(val('az_cdr')!==''){T(cdrTxt(val('az_cdr')),84,257.4,17);dataNosEspacos(E,pg,font,partesISO(val('az_cdata')||val('data')),[[150.2,185.3],[187.6,232.8],[235.2,270.5]],Y(257.4),9);}
+  if(val('az_meem')!==''){T(val('az_meem'),89,290,22);dataNosEspacos(E,pg,font,partesISO(val('az_mdata')||val('data')),[[152.6,187.9],[190.3,235.5],[237.8,272.9]],Y(290),9);}
+  const CB={L1:[64.77,337.8],M1:[64.77,401.7],M2:[67.27,444.4],G1:[64.77,508.2],G2:[63.47,551]};const c=CB[val('az_crit')];if(c)X(c[0],c[1]);
+  if(val('az_semexcl')==='1')X(63.47,730.5);
+  T(val('medico'),157,745.8,284,8.5);T(val('crm'),83,755.7,80,8.5);T(val('ufcrm').toUpperCase(),187,755.7,52,8.5);
+  dataNosEspacos(E,pg,font,partesISO(val('data')),[[400.5,424.3],[426.6,455],[457.2,480.8]],Y(779.2),8);}
+async function paginaMEEM(doc,E,font,bold,D){const val=k=>vD(D,k);const pg=await paginaDe(doc,RELATORIOS.meem.arquivo);const H=842.04,Y=b=>H-b;
+  const C=(t,a,z,b,s,f)=>{t=String(t||'').trim();if(!t)return;const w=(f||font).widthOfTextAtSize(t,s);E.texto(pg,t,a+(z-a-w)/2,Y(b),w+1,s,{font:f||font,fixo:1});};
+  E.texto(pg,val('nome'),152,Y(130.3),320,11);
+  dataNosEspacos(E,pg,font,partesISO(val('az_mdata')||val('data')),[[148.2,166.2],[169.6,187.6],[190.9,216]],Y(144.1),10);
+  C(val('az_esc'),285.8,327.9,157.9,11);C(val('az_mvezes'),373.6,397.8,301.7,10);
+  [221.1,237.5,286.1,342.6,383.3,416.1,432.4,456.7,481,497.3,543.1].forEach((b,i)=>C(val('az_m'+(i+1)),506.3,535.1,b,11));
+  C(val('az_meem'),506.3,535.1,588.8,11,bold);}
+async function paginaCDR(doc,E,font,bold,D){const val=k=>vD(D,k);const pg=await paginaDe(doc,RELATORIOS.cdr.arquivo);const H=792;
+  // o formulário é desenhado deitado (texto de baixo para cima): escreve girado 90°, sempre fixo
+  const {rgb,degrees}=PDFLib;const ink=rgb(0,0,.35),R=degrees(90);
+  const W=(t,xb,ini,fim,s,f)=>{t=safe(font,String(t||'').trim());if(!t)return;f=f||font;const sz=fit(f,t,s,ini-fim-1);const w=f.widthOfTextAtSize(t,sz);
+    pg.drawText(t,{x:xb,y:H-ini+Math.max(0,(ini-fim-w)/2),size:sz,font:f,color:ink,rotate:R});};
+  const nome=val('nome');if(nome){const t=safe(font,nome);pg.drawText(t,{x:99.3,y:H-680,size:fit(font,t,8,124),font,color:ink,rotate:R});}
+  const dp=partesISO(val('az_cdata')||val('data'));if(dp)[[683.3,671.8],[669.8,658.3],[656.4,637]].forEach(([a,z],i)=>W(dp[i],107.4,a,z,7.5));
+  W(cdrTxt(val('az_cdr')),116.4,667.2,652.1,8,bold);
+  const linhas=[148.3,208.8,260.9,324.5,390,449.8,479.5],cols={'0':[551.3,670.8],'0.5':[431.5,551.3],'1':[312,431.5],'2':[192.2,312],'3':[72.5,192.2]};
+  for(let d=0;d<6;d++){const c=cols[val('az_c'+(d+1))];if(!c)continue;const x0=linhas[d]+1.6,x1=linhas[d+1]-1.6,t0=c[0]+1.6,t1=c[1]-1.6;
+    pg.drawRectangle({x:x0,y:H-t1,width:x1-x0,height:t1-t0,borderColor:ink,borderWidth:1.6});}}
+function conferenciaAlz(D){const val=k=>vD(D,k),av=[];const R=D.relatorios||[];if(!R.some(k=>k in ALZ_INC))return av;
+  const meds=alzMeds(medsDe(D));const esc=val('az_esc');
+  if(esc==='')av.push('Alzheimer: falta a escolaridade (anos completos de estudo)');
+  if(val('az_meem')==='')av.push('Alzheimer: falta o escore do MEEM');else if(!(+val('az_meem')>=0&&+val('az_meem')<=30))av.push('Alzheimer: MEEM fora de 0–30: '+val('az_meem'));
+  const sug=cdrGlobal([1,2,3,4,5,6].map(i=>val('az_c'+i)));
+  if(val('az_cdr')==='')av.push('Alzheimer: falta o escore final do CDR');else if(sug!=null&&+val('az_cdr')!==sug)av.push('Alzheimer: CDR final '+cdrTxt(val('az_cdr'))+' diferente do calculado pelos domínios ('+cdrTxt(sug)+') — confira');
+  if(R.includes('alz')){
+    if(!(val('nasc')||val('cr_nasc')))av.push('Relatório de Alzheimer: falta a data de nascimento');
+    if(!/^(G30\.[018]|F00\.[012])$/.test(val('cid').toUpperCase()))av.push('Relatório de Alzheimer: o CID '+(val('cid')||'(vazio)')+' não está entre os do relatório (G30.0, G30.1, G30.8, F00.0, F00.1, F00.2)');
+    const crit=val('az_crit');
+    if(!crit)av.push('Relatório de Alzheimer: nenhum critério de inclusão marcado'+(val('az_cdr')!==''&&!criterioAlz(meds,val('az_cdr'))?' — a combinação de medicamentos com CDR '+cdrTxt(val('az_cdr'))+' não se enquadra no PCDT':''));
+    else{const c=ALZ_CRIT[crit];if(val('az_cdr')!==''&&+val('az_cdr')!==c.cdr)av.push('Relatório de Alzheimer: critério marcado pede CDR = '+c.cdr+', e o CDR é '+cdrTxt(val('az_cdr')));
+      const f=faixaMEEM(crit,esc),m=val('az_meem');if(f&&m!==''&&(+m<f[0]||+m>f[1]))av.push('Relatório de Alzheimer: MEEM '+m+' fora da faixa do critério ('+f[0]+' a '+f[1]+' para '+(+esc>4?'mais de':'até')+' 4 anos de escolaridade)');}
+    if(val('az_niaaa')!=='1')av.push('Relatório de Alzheimer: não marcado "Atende diagnóstico de Doença de Alzheimer provável (NIA-AA/ABN)"');
+    if(val('az_semexcl')!=='1')av.push('Relatório de Alzheimer: não marcada a declaração de que não há critérios de exclusão');}
+  return av;}
+// cartão "Doença de Alzheimer" (o mesmo nos dois modos). o: {lbl, hint, meds(): nomes dos medicamentos do LME}
+function montarCartaoAlz(box,o){o=o||{};const F=box.closest('form');const q=n=>F.querySelector('[name="'+n+'"]');
+  const h=(tag,props,...f)=>{const e=document.createElement(tag);Object.assign(e,props||{});e.append(...f);return e;};
+  const lab=t=>h('label',{className:o.lbl||''},t);const hint=t=>h('div',{className:o.hint||'hint'},t);
+  const ck=(name,t,on)=>{const c=h('input',{type:'checkbox',name,checked:!!on,defaultChecked:!!on});c.style.cssText='width:auto;min-height:0';return h('label',{className:'az-ck'},c,' '+t);};
+  const sel=(name,ops)=>{const s=h('select',{name});[['','—']].concat(ops).forEach(([v,t])=>s.append(h('option',{value:v},t)));return s;};
+  const campo=(rot,el,cls)=>h('div',{className:'az-c'+(cls?' '+cls:'')},lab(rot),el);
+  box.append(h('div',{className:'az-incs'},ck('az_inc_rel','Relatório específico',1),ck('az_inc_meem','MEEM',1),ck('az_inc_cdr','Escala CDR',1)));
+  const g=h('div',{className:'az-grid'});g.append(campo('Escolaridade (anos completos de estudo) *',h('input',{name:'az_esc',inputMode:'numeric',maxLength:2})));box.append(g);
+  // MEEM
+  const mg=h('div',{className:'az-meem'});
+  MEEM_ITENS.forEach(([t,mx],i)=>mg.append(h('label',{className:'az-item'},h('span',{},t+' '),h('input',{name:'az_m'+(i+1),inputMode:'numeric',maxLength:1,placeholder:'0–'+mx}))));
+  const tot=h('input',{name:'az_meem',inputMode:'numeric',maxLength:2});
+  box.append(lab('MEEM — pontos de cada item (opcional; o total soma sozinho) *'),mg,
+    h('div',{className:'az-grid'},campo('Total do MEEM (0–30)',tot),campo('Nº de vezes (registro)',h('input',{name:'az_mvezes',inputMode:'numeric',maxLength:1})),campo('Data do MEEM',h('input',{name:'az_mdata',type:'date'}))));
+  // CDR
+  const cg=h('div',{className:'az-grid'});CDR_DOMINIOS.forEach((t,i)=>cg.append(campo(t,sel('az_c'+(i+1),CDR_NIVEIS))));
+  const sugEl=hint('');
+  box.append(lab('Escala CDR — escolha a coluna de cada domínio (sai marcada no formulário) *'),cg,
+    h('div',{className:'az-grid'},campo('CDR final (escore categórico)',sel('az_cdr',CDR_NIVEIS)),campo('Data do CDR',h('input',{name:'az_cdata',type:'date'}))),sugEl);
+  // relatório
+  const crit=sel('az_crit',Object.entries(ALZ_CRIT).map(([k,c])=>[k,c.t]));const critEl=hint('');
+  box.append(lab('Relatório — critério de inclusão'),crit,critEl,
+    h('div',{className:'az-decl'},ck('az_niaaa','Atende diagnóstico de Doença de Alzheimer provável (critérios NIA-AA e ABN)'),ck('az_semexcl','Declaro que o paciente foi avaliado e não apresenta critérios de exclusão do PCDT')),
+    hint('Datas do MEEM e do CDR em branco = data da solicitação. As duas declarações nunca vêm marcadas. Medicamentos e CID do relatório vêm do LME.'));
+  const manual=n=>!!q(n).dataset.manual;
+  function atualizar(){const vals=[1,2,3,4,5,6].map(i=>q('az_c'+i).value);const sug=cdrGlobal(vals);
+    if(sug!=null&&!manual('az_cdr'))q('az_cdr').value=String(sug);
+    sugEl.textContent=sug!=null?'CDR calculado pelos domínios: '+cdrTxt(sug)+(q('az_cdr').value!==''&&+q('az_cdr').value!==sug?' — o final escolhido é diferente':''):'Escolha os 6 domínios para o app calcular o CDR final.';
+    const meds=alzMeds(o.meds?o.meds():[]);const s=criterioAlz(meds,q('az_cdr').value);if(!manual('az_crit'))q('az_crit').value=s;
+    const c=q('az_crit').value,f=faixaMEEM(c,q('az_esc').value),m=q('az_meem').value;
+    critEl.textContent=!c?(q('az_cdr').value!==''&&meds.length?'Nenhum critério do PCDT para '+meds.join(' + ')+' com CDR '+cdrTxt(q('az_cdr').value)+'.':''):
+      (f?'MEEM exigido: '+f[0]+' a '+f[1]+(m!==''?(+m>=f[0]&&+m<=f[1]?' ✓':' — o MEEM '+m+' está fora da faixa'):''):'Informe a escolaridade para conferir a faixa do MEEM.')+(s&&c!==s?' (sugerido: '+ALZ_CRIT[s].t+')':'');}
+  F.addEventListener('input',e=>{const n=e.target.name||'';if(!/^az_/.test(n))return;
+    if(/^az_m\d+$/.test(n)){const its=MEEM_ITENS.map((x,i)=>q('az_m'+(i+1)).value.trim());if(its.some(Boolean))tot.value=String(its.reduce((a,v)=>a+(+v||0),0));}
+    if(n==='az_cdr'||n==='az_crit')e.target.dataset.manual='1';atualizar();});
+  F.addEventListener('change',e=>{const n=e.target.name||'';if(n==='az_cdr'||n==='az_crit'){if(e.target.value==='')delete e.target.dataset.manual;else e.target.dataset.manual='1';}if(/^az_/.test(n))atualizar();});
+  atualizar();return {atualizar};}
 
 // ---- CRIE: Formulário de Solicitação de Imunobiológicos Especiais (SESA-PR, 2026) ----
 // Sai preenchido: unidade/CNES e médico/CRM (do card), paciente, raça/cor e endereço (do prontuário), doença de base,
@@ -556,6 +687,7 @@ function conferenciaDe(D){
   if(val('data')){const hoje=new Date();hoje.setHours(0,0,0,0);const d=new Date(val('data')+'T00:00:00');
     if(d>hoje)av.push('Data da solicitação no futuro');else if((hoje-d)/864e5>30)av.push('Data da solicitação tem mais de 30 dias');}
   // TER sem modelo automático
+  conferenciaAlz(D).forEach(t=>av.push(t));
   tersSemModelo(nomes,val('cid'),D.modelo).forEach(t=>av.push('Sem TER automático para '+t.med.split('(')[0].trim()+': lembre de anexar o TER impresso à parte'));
   return av;
 }
@@ -683,7 +815,7 @@ async function gerarPDF(D,opts={}){
     Object.keys(g.campos).filter(f=>f.startsWith('chk_')).forEach(f=>{const k=f.slice(4).replace(/_/g,' ');vTer[f]=meds.some(x=>x.startsWith(k))?'X':'';});
     Object.entries(g.campos).forEach(([f,c])=>E.texto(pgs[c.p],f==='local'&&g.localData?[vTer.local,vTer.data].filter(Boolean).join(', '):vTer[f],c.x,c.y,c.w,c.s));
   }
-  for(const k of (D.relatorios||[]))if(k==='dm2')await paginaRelDM2(doc,E,font,bold,D);
+  for(const k of (D.relatorios||[])){if(k==='dm2')await paginaRelDM2(doc,E,font,bold,D);if(k==='alz')await paginaRelAlz(doc,E,font,bold,D);if(k==='meem')await paginaMEEM(doc,E,font,bold,D);if(k==='cdr')await paginaCDR(doc,E,font,bold,D);}
   if(D.incluirChecklist)await paginaChecklist(doc,font,bold,D);
   E.fim();
   return await doc.save();

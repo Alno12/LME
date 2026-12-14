@@ -194,6 +194,43 @@ try{
     confere(nm(tc)===nm(tn),'CRIE: PDF idêntico nos dois modos',nm(tc)===nm(tn)?'':{classico:nm(tc).slice(0,400),novo:nm(tn).slice(0,400)});
     confere(!(await n.evaluate(()=>pendencias(coletar()).filter(x=>!x.ok).length)),'modo novo: CRIE sem pendências',await n.evaluate(()=>pendencias(coletar()).filter(x=>!x.ok).map(x=>x.t)));
     confere(!c._erros.length&&!n._erros.length,'CRIE sem erros de JavaScript',[...c._erros,...n._erros]);await c.close();await n.close();}
+
+  console.log('\n10. Doença de Alzheimer: relatório específico, MEEM e CDR nos dois modos');
+  {const PTS=[4,4,3,3,1,2,1,1,1,0,1],DOM=['1','1','0.5','1','1','0.5'];
+   const preencheAlz=async(p,esc='3')=>{await p.fill('[name=az_esc]',esc);for(let i=0;i<11;i++){await p.fill(`[name=az_m${i+1}]`,String(PTS[i]));await p.dispatchEvent(`[name=az_m${i+1}]`,'input');}
+     for(let i=0;i<6;i++)await p.selectOption(`[name=az_c${i+1}]`,DOM[i]);};
+   const c=await pagina('index.html',MED_ALNO);await c.fill('#cola',fixture('medico_at.txt'));await c.click('#btnCola');
+   await c.fill('[name=med1]','Atorvastatina 20 mg (comprimido)');await c.dispatchEvent('[name=med1]','change');
+   confere(!(await c.isVisible('#relAlzBox')),'card de Alzheimer escondido para atorvastatina');
+   await c.fill('[name=med1]','Donepezila 10 mg (comprimido)');await c.dispatchEvent('[name=med1]','change');await c.fill('[name=q1_1]','30');
+   await c.fill('[name=cid]','G30.1');await c.dispatchEvent('[name=cid]','input');await c.fill('[name=data]','2026-12-01');await c.dispatchEvent('[name=data]','change');
+   confere(await c.isVisible('#relAlzBox'),'card de Alzheimer aparece com donepezila');
+   confere(!(await c.isChecked('[name=az_niaaa]'))&&!(await c.isChecked('[name=az_semexcl]')),'declarações NIA-AA e "sem critérios de exclusão" começam desmarcadas');
+   await preencheAlz(c);
+   const v=[await c.inputValue('[name=az_meem]'),await c.inputValue('[name=az_cdr]'),await c.inputValue('[name=az_crit]')];
+   confere(v.join()==='21,1,L1','MEEM soma os itens (21), CDR calculado pelos domínios (1) e critério sugerido (leve)',v);
+   let av=await c.evaluate(()=>conferenciaDe(coletar()));confere(av.some(x=>/NIA-AA/.test(x))&&av.some(x=>/exclus/.test(x)),'conferência cobra as duas declarações enquanto desmarcadas',av);
+   await c.check('[name=az_niaaa]');await c.check('[name=az_semexcl]');
+   const Dc=await c.evaluate(()=>coletar());av=await c.evaluate(D=>conferenciaDe(D),Dc);
+   confere((Dc.relatorios||[]).join()==='alz,meem,cdr'&&!av.some(x=>/Alzheimer|MEEM|CDR/.test(x)),'relatório, MEEM e CDR incluídos, sem avisos de Alzheimer',{rel:Dc.relatorios,av});
+   const tc=textoPDF(await pdfDe(c,{...Dc,editavel:''}));const nm=t=>t.replace(/\s+/g,' ').trim();
+   confere(/RELAT[ÓO]RIO M[ÉE]DICO ESPEC[ÍI]FICO DOEN[ÇC]A DE/.test(tc)&&/MINI-EXAME DO ESTADO MENTAL/.test(tc)&&/ESCALA CDR/.test(tc),'PDF traz relatório, MEEM e CDR');
+   confere(/\( X \) G30\.1/.test(nm(tc))&&/\( X \) Donepezila/.test(nm(tc))&&/\( X \) menor ou igual a 4 anos/.test(nm(tc))&&/\( X \) Monoterapia com Donepezila/.test(nm(tc))&&/TOTAL: 30 21/.test(nm(tc)),'relatório com CID, medicamento, escolaridade e critério marcados; MEEM com total 21',nm(tc).slice(0,300));
+   av=await c.evaluate(D=>conferenciaDe({...D,az_meem:'22',az_cdr:'2'}),Dc);
+   confere(av.some(x=>/MEEM 22 fora da faixa/.test(x))&&av.some(x=>/CDR/.test(x)),'conferência avisa MEEM fora da faixa e CDR diferente do calculado',av);
+   await c.uncheck('[name=az_inc_cdr]');confere((await c.evaluate(()=>coletar().relatorios)).join()==='alz,meem','desmarcar a escala CDR tira só o CDR do PDF');
+   await c.click('#novo');confere((await c.inputValue('[name=az_meem]'))===''&&(await c.inputValue('[name=az_c1]'))===''&&await c.isChecked('[name=az_inc_cdr]'),'"Novo paciente" limpa MEEM e CDR e volta a incluir os 3 documentos');
+   // mesmo cenário no modo novo
+   const n=await pagina('novo/',MED_ALNO);await n.fill('#cola',fixture('medico_at.txt'));await n.dispatchEvent('#cola','change');
+   await n.click('.step[data-ir="2"]');await n.evaluate(()=>addMed('Donepezila 10 mg (comprimido)'));await n.fill('[name=cid]','G30.1');await n.dispatchEvent('[name=cid]','input');
+   confere(await n.isVisible('#alzCard'),'modo novo: card de Alzheimer aparece com donepezila');
+   confere((await n.evaluate(()=>pendencias(coletar()).filter(x=>!x.ok).map(x=>x.t))).some(x=>/MEEM e CDR/.test(x)),'modo novo: pendência de escolaridade, MEEM e CDR');
+   await preencheAlz(n);await n.check('[name=az_niaaa]');await n.check('[name=az_semexcl]');await n.evaluate(()=>{$('data').value='2026-12-01';});
+   const Dn=await n.evaluate(()=>coletar());const pick=D=>{const o={};for(const k in D)if(/^az_/.test(k))o[k]=D[k];return o;};
+   confere(JSON.stringify(pick(Dn))===JSON.stringify(pick(Dc))&&(Dn.relatorios||[]).join()==='alz,meem,cdr','modo novo: mesmos valores de MEEM/CDR/critério do clássico',{c:pick(Dc),n:pick(Dn)});
+   const tn=textoPDF(await pdfDe(n,{...Dc,...pick(Dn),relatorios:Dn.relatorios,editavel:''}));
+   confere(nm(tc)===nm(tn),'Alzheimer: PDF idêntico nos dois modos');
+   confere(!c._erros.length&&!n._erros.length,'Alzheimer sem erros de JavaScript',[...c._erros,...n._erros]);await c.close();await n.close();}
 }catch(e){falhas++;console.log('ERRO no roteiro de testes:',e.stack);}
 await b.close();servidor.close();
 console.log(`\nResultado: ${ok} verificações ok, ${falhas} falha(s).`);process.exit(falhas?1:0);})();
