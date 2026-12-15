@@ -16,6 +16,7 @@ Ao publicar uma mudança: acrescente um item no topo de `HISTORICO` em `index.ht
 
 | Versão | Data e hora | Mudanças |
 |---|---|---|
+| 1.19.0 | 15/12/2026 13:40 | Alzheimer: Relatório Específico, MEEM (soma dos itens) e escala CDR (domínios marcados, escore sugerido) saem com donepezila/galantamina/rivastigmina/memantina; critério de inclusão sugerido; declarações nunca pré-marcadas |
 | 1.18.1 | 14/12/2026 11:42 | Fraldas: formulário sem o fundo verde das tabelas (economia de tinta); bordas, textos e campos no mesmo lugar |
 | 1.18.0 | 10/12/2026 13:14 | Novo tipo de documento: CRIE — imunobiológicos especiais (SESA-PR, `ter/crie.pdf`) nos dois modos — paciente, raça/cor e endereço do prontuário; doença de base com CID; vacinas sugeridas pela doença e idade (VPC20: NT 45/2026); telefone, registro vacinal e assinatura em branco |
 | 1.17.0 | 09/12/2026 09:13 | Novo tipo de documento: Fraldas (Prefeitura de Guaíra, `ter/fraldas.pdf`) nos dois modos — CIDs, tempo de uso, justificativa com frases, tamanho adulto/criança; identificação do médico e parte de baixo em branco; "Novo paciente" mantém o tipo |
